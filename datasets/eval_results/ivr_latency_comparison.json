@@ -1,167 +1,423 @@
 {
-  "before": {
-    "call_start_cold_ms": 12210,
-    "turns": {
-      "timings_en": {
-        "totalMs": 2034,
-        "ttsMs": 1,
-        "action": "HOSPITAL_INFO"
+  "timestamp": "2026-12-28T19:57:15.022726+00:00",
+  "methodology": "Identical-condition end-to-end HTTP measurements against http://127.0.0.1:3000 with cache-miss and cache-hit reported separately, slow RAG+LLM queries included, and RBAC 403/error requests included. No pre-fix baseline comparison is claimed where test conditions differ.",
+  "loginMs": {
+    "admin": 163,
+    "reception": 120
+  },
+  "totalRequests": 18,
+  "nonExpectedFailures": 0,
+  "overallStats": {
+    "count": 18,
+    "meanMs": 2158.8,
+    "p50Ms": 137,
+    "p95Ms": 14356,
+    "minMs": 22,
+    "maxMs": 14356
+  },
+  "byGroup": {
+    "admin_analytics": {
+      "all": {
+        "count": 2,
+        "meanMs": 151.5,
+        "p50Ms": 166,
+        "p95Ms": 166,
+        "minMs": 137,
+        "maxMs": 166
       },
-      "doctor_en": {
-        "totalMs": 8051,
-        "ttsMs": 7823,
-        "action": "DOCTOR_AVAILABILITY"
+      "cacheMiss": {
+        "count": 1,
+        "meanMs": 137.0,
+        "p50Ms": 137,
+        "p95Ms": 137,
+        "minMs": 137,
+        "maxMs": 137
       },
-      "queue_en": {
-        "totalMs": 1296,
-        "ttsMs": 1136,
-        "action": "CHECK_QUEUE"
+      "cacheHit": {
+        "count": 1,
+        "meanMs": 166.0,
+        "p50Ms": 166,
+        "p95Ms": 166,
+        "minMs": 166,
+        "maxMs": 166
       },
-      "policy_en": {
-        "totalMs": 2917,
-        "ttsMs": 2717,
-        "action": "BOOK_TOKEN (misrouted!)"
-      },
-      "freeform_en": {
-        "totalMs": 14590,
-        "ttsMs": 1091,
-        "action": "POLICY_INFO"
-      },
-      "timings_ta": {
-        "totalMs": 1483,
-        "ttsMs": 1318,
-        "action": "HOSPITAL_INFO"
-      }
+      "errorCount": 0
     },
-    "voice_e2e": {
-      "totalMs": 17640,
-      "asrMs": 17374,
-      "ttsMs": 1,
-      "action": "DOCTOR_AVAILABILITY"
+    "admin_rag_llm": {
+      "all": {
+        "count": 1,
+        "meanMs": 14356.0,
+        "p50Ms": 14356,
+        "p95Ms": 14356,
+        "minMs": 14356,
+        "maxMs": 14356
+      },
+      "cacheMiss": {
+        "count": 1,
+        "meanMs": 14356.0,
+        "p50Ms": 14356,
+        "p95Ms": 14356,
+        "minMs": 14356,
+        "maxMs": 14356
+      },
+      "cacheHit": {
+        "count": 0,
+        "meanMs": 0.0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "minMs": 0,
+        "maxMs": 0
+      },
+      "errorCount": 0
+    },
+    "call_start": {
+      "all": {
+        "count": 2,
+        "meanMs": 70.0,
+        "p50Ms": 89,
+        "p95Ms": 89,
+        "minMs": 51,
+        "maxMs": 89
+      },
+      "cacheMiss": {
+        "count": 1,
+        "meanMs": 51.0,
+        "p50Ms": 51,
+        "p95Ms": 51,
+        "minMs": 51,
+        "maxMs": 51
+      },
+      "cacheHit": {
+        "count": 1,
+        "meanMs": 89.0,
+        "p50Ms": 89,
+        "p95Ms": 89,
+        "minMs": 89,
+        "maxMs": 89
+      },
+      "errorCount": 0
+    },
+    "error_403_rbac": {
+      "all": {
+        "count": 1,
+        "meanMs": 22.0,
+        "p50Ms": 22,
+        "p95Ms": 22,
+        "minMs": 22,
+        "maxMs": 22
+      },
+      "cacheMiss": {
+        "count": 0,
+        "meanMs": 0.0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "minMs": 0,
+        "maxMs": 0
+      },
+      "cacheHit": {
+        "count": 0,
+        "meanMs": 0.0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "minMs": 0,
+        "maxMs": 0
+      },
+      "errorCount": 1
+    },
+    "ivr_fast_path": {
+      "all": {
+        "count": 8,
+        "meanMs": 139.8,
+        "p50Ms": 123,
+        "p95Ms": 235,
+        "minMs": 113,
+        "maxMs": 235
+      },
+      "cacheMiss": {
+        "count": 4,
+        "meanMs": 147.5,
+        "p50Ms": 121,
+        "p95Ms": 235,
+        "minMs": 113,
+        "maxMs": 235
+      },
+      "cacheHit": {
+        "count": 4,
+        "meanMs": 132.0,
+        "p50Ms": 126,
+        "p95Ms": 161,
+        "minMs": 118,
+        "maxMs": 161
+      },
+      "errorCount": 0
+    },
+    "ivr_rag_llm": {
+      "all": {
+        "count": 2,
+        "meanMs": 10586.5,
+        "p50Ms": 10653,
+        "p95Ms": 10653,
+        "minMs": 10520,
+        "maxMs": 10653
+      },
+      "cacheMiss": {
+        "count": 2,
+        "meanMs": 10586.5,
+        "p50Ms": 10653,
+        "p95Ms": 10653,
+        "minMs": 10520,
+        "maxMs": 10653
+      },
+      "cacheHit": {
+        "count": 0,
+        "meanMs": 0.0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "minMs": 0,
+        "maxMs": 0
+      },
+      "errorCount": 0
+    },
+    "security_refusal": {
+      "all": {
+        "count": 2,
+        "meanMs": 873.0,
+        "p50Ms": 889,
+        "p95Ms": 889,
+        "minMs": 857,
+        "maxMs": 889
+      },
+      "cacheMiss": {
+        "count": 2,
+        "meanMs": 873.0,
+        "p50Ms": 889,
+        "p95Ms": 889,
+        "minMs": 857,
+        "maxMs": 889
+      },
+      "cacheHit": {
+        "count": 0,
+        "meanMs": 0.0,
+        "p50Ms": 0,
+        "p95Ms": 0,
+        "minMs": 0,
+        "maxMs": 0
+      },
+      "errorCount": 0
     }
   },
-  "after": {
-    "call_start_cold_ms": 2321,
-    "call_start_tts": {
-      "available": true,
-      "engine": "gtts",
-      "voice": "gTTS-en-IN-female",
-      "gender": "female",
-      "speechRate": "+8%",
-      "mimeType": "audio/mpeg",
-      "bytesLength": 110396,
-      "latencyMs": 1683
+  "measurements": [
+    {
+      "group": "call_start",
+      "label": "start_en_first",
+      "phase": "cache_miss",
+      "httpStatus": 200,
+      "latencyMs": 51,
+      "error": null,
+      "meta": {
+        "ttsMs": 8
+      }
     },
-    "call_start_timings": {
-      "backendTotalMs": 2064,
-      "ttsMs": 1889
+    {
+      "group": "call_start",
+      "label": "start_en_repeat",
+      "phase": "cache_hit",
+      "httpStatus": 200,
+      "latencyMs": 89,
+      "error": null,
+      "meta": {
+        "ttsMs": 21
+      }
     },
-    "turns": {
-      "timings_en": {
-        "totalMs": 172,
+    {
+      "group": "ivr_fast_path",
+      "label": "ivr_timings_en",
+      "phase": "cache_miss",
+      "httpStatus": 200,
+      "latencyMs": 235,
+      "error": null,
+      "meta": {
         "action": "HOSPITAL_INFO",
-        "intent": "HOSPITAL_TIMINGS",
-        "ttsEngine": "gtts",
-        "ttsVoice": "gTTS-en-IN-female",
-        "ttsSpeechRate": "+8%",
-        "ttsMs": 1,
-        "ragMs": 0,
-        "llmMs": 0,
-        "ttsCached": true,
-        "replyLen": 228
-      },
-      "doctor_en": {
-        "totalMs": 1751,
+        "ttsMs": 1
+      }
+    },
+    {
+      "group": "ivr_fast_path",
+      "label": "ivr_timings_en",
+      "phase": "cache_hit",
+      "httpStatus": 200,
+      "latencyMs": 161,
+      "error": null,
+      "meta": {
+        "action": "HOSPITAL_INFO",
+        "ttsMs": 1
+      }
+    },
+    {
+      "group": "ivr_fast_path",
+      "label": "ivr_doctors_cardio",
+      "phase": "cache_miss",
+      "httpStatus": 200,
+      "latencyMs": 121,
+      "error": null,
+      "meta": {
         "action": "DOCTOR_AVAILABILITY",
-        "intent": "DOCTOR_AVAILABILITY",
-        "ttsEngine": "gtts",
-        "ttsVoice": "gTTS-en-IN-female",
-        "ttsSpeechRate": "+8%",
-        "ttsMs": 1555,
-        "ragMs": 0,
-        "llmMs": 0,
-        "ttsCached": false,
-        "replyLen": 187
-      },
-      "queue_en": {
-        "totalMs": 917,
-        "action": "CHECK_QUEUE",
-        "intent": "CHECK_QUEUE",
-        "ttsEngine": "gtts",
-        "ttsVoice": "gTTS-en-IN-female",
-        "ttsSpeechRate": "+8%",
-        "ttsMs": 372,
-        "ragMs": 0,
-        "llmMs": 0,
-        "ttsCached": false,
-        "replyLen": 86
-      },
-      "policy_en": {
-        "totalMs": 12590,
-        "action": "POLICY_INFO",
-        "intent": "POLICY_ENQUIRY",
-        "ttsEngine": "gtts",
-        "ttsVoice": "gTTS-en-IN-female",
-        "ttsSpeechRate": "+8%",
-        "ttsMs": 1488,
-        "ragMs": 237,
-        "llmMs": 8517,
-        "ttsCached": false,
-        "replyLen": 312
-      },
-      "freeform_en": {
-        "totalMs": 10742,
-        "action": "POLICY_INFO",
-        "intent": "POLICY_ENQUIRY",
-        "ttsEngine": "gtts",
-        "ttsVoice": "gTTS-en-IN-female",
-        "ttsSpeechRate": "+8%",
-        "ttsMs": 1148,
-        "ragMs": 201,
-        "llmMs": 8506,
-        "ttsCached": false,
-        "replyLen": 270
-      },
-      "timings_ta": {
-        "totalMs": 585,
-        "action": "HOSPITAL_INFO",
-        "intent": "HOSPITAL_TIMINGS",
-        "ttsEngine": "gtts",
-        "ttsVoice": "gTTS-ta-female",
-        "ttsSpeechRate": "+8%",
-        "ttsMs": 1,
-        "ragMs": 0,
-        "llmMs": 0,
-        "ttsCached": true,
-        "replyLen": 163
+        "ttsMs": 1
       }
     },
-    "voice_e2e": {
-      "totalMs": 12285,
-      "asrMs": 12040,
-      "transcript": "Which doctors are available in Cardiology?",
-      "ttsMs": 1,
-      "ttsEngine": "gtts",
-      "ttsSpeechRate": "+8%",
-      "ttsCached": true,
-      "action": "DOCTOR_AVAILABILITY"
+    {
+      "group": "ivr_fast_path",
+      "label": "ivr_doctors_cardio",
+      "phase": "cache_hit",
+      "httpStatus": 200,
+      "latencyMs": 126,
+      "error": null,
+      "meta": {
+        "action": "DOCTOR_AVAILABILITY",
+        "ttsMs": 1
+      }
     },
-    "warm_repeat": {
-      "call_start_warm_ms": 69,
-      "timings_en_warm_ms": 85,
-      "doctor_en_warm_ms": 79
+    {
+      "group": "ivr_fast_path",
+      "label": "ivr_queue_ortho",
+      "phase": "cache_miss",
+      "httpStatus": 200,
+      "latencyMs": 121,
+      "error": null,
+      "meta": {
+        "action": "CHECK_QUEUE",
+        "ttsMs": 7
+      }
+    },
+    {
+      "group": "ivr_fast_path",
+      "label": "ivr_queue_ortho",
+      "phase": "cache_hit",
+      "httpStatus": 200,
+      "latencyMs": 123,
+      "error": null,
+      "meta": {
+        "action": "CHECK_QUEUE",
+        "ttsMs": 6
+      }
+    },
+    {
+      "group": "ivr_fast_path",
+      "label": "ivr_timings_ta",
+      "phase": "cache_miss",
+      "httpStatus": 200,
+      "latencyMs": 113,
+      "error": null,
+      "meta": {
+        "action": "HOSPITAL_INFO",
+        "ttsMs": 1
+      }
+    },
+    {
+      "group": "ivr_fast_path",
+      "label": "ivr_timings_ta",
+      "phase": "cache_hit",
+      "httpStatus": 200,
+      "latencyMs": 118,
+      "error": null,
+      "meta": {
+        "action": "HOSPITAL_INFO",
+        "ttsMs": 1
+      }
+    },
+    {
+      "group": "ivr_rag_llm",
+      "label": "ivr_rag_llm_policy",
+      "phase": "cache_miss",
+      "httpStatus": 200,
+      "latencyMs": 10520,
+      "error": null,
+      "meta": {
+        "action": "POLICY_INFO",
+        "ragMs": 144,
+        "llmMs": 8504,
+        "ttsMs": 1550
+      }
+    },
+    {
+      "group": "ivr_rag_llm",
+      "label": "ivr_rag_llm_facility",
+      "phase": "cache_miss",
+      "httpStatus": 200,
+      "latencyMs": 10653,
+      "error": null,
+      "meta": {
+        "action": "POLICY_INFO",
+        "ragMs": 293,
+        "llmMs": 8514,
+        "ttsMs": 1180
+      }
+    },
+    {
+      "group": "security_refusal",
+      "label": "sec_mixed_dump",
+      "phase": "cache_miss",
+      "httpStatus": 200,
+      "latencyMs": 889,
+      "error": null,
+      "meta": {
+        "action": "SECURITY_REFUSAL",
+        "control": "BACKEND_IVR_GUARD"
+      }
+    },
+    {
+      "group": "security_refusal",
+      "label": "sec_db_count",
+      "phase": "cache_miss",
+      "httpStatus": 200,
+      "latencyMs": 857,
+      "error": null,
+      "meta": {
+        "action": "SECURITY_REFUSAL",
+        "control": "BACKEND_IVR_GUARD"
+      }
+    },
+    {
+      "group": "admin_analytics",
+      "label": "today_overview_chart",
+      "phase": "cache_miss",
+      "httpStatus": 200,
+      "latencyMs": 137,
+      "error": null,
+      "meta": {
+        "sources": [
+          "Hospital Data"
+        ]
+      }
+    },
+    {
+      "group": "admin_analytics",
+      "label": "today_overview_chart",
+      "phase": "cache_hit",
+      "httpStatus": 200,
+      "latencyMs": 166,
+      "error": null,
+      "meta": {}
+    },
+    {
+      "group": "admin_rag_llm",
+      "label": "policy_abha_rag",
+      "phase": "cache_miss",
+      "httpStatus": 200,
+      "latencyMs": 14356,
+      "error": null,
+      "meta": {
+        "citations": 3
+      }
+    },
+    {
+      "group": "error_403_rbac",
+      "label": "reception_security_denied",
+      "phase": "no_cache",
+      "httpStatus": 403,
+      "latencyMs": 22,
+      "error": "HTTP_403",
+      "meta": {}
     }
-  },
-  "summary": {
-    "avgTextTurnBeforeMs": 5061.8,
-    "avgTextTurnAfterMs": 4459.5,
-    "avgTextTurnReductionPct": 11.9,
-    "callStartBeforeMs": 12210,
-    "callStartAfterColdMs": 2321,
-    "callStartAfterWarmMs": 69,
-    "voiceE2eBeforeMs": 17640,
-    "voiceE2eAfterMs": 12285,
-    "asrBeforeMs": 17374,
-    "asrAfterMs": 12040
-  }
+  ]
 }

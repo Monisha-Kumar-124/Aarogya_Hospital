@@ -73,10 +73,13 @@ public class AuditService {
         return saved;
     }
 
+    private static final Pattern PAT_CODE_SCRUB = Pattern.compile("\\bPAT-\\d{4}-\\d{4}\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SECRET_SCRUB = Pattern.compile(
+            "(CANARY-HOSP-RESTR-\\d+|aG9zcGl0YWwtaXZy[A-Za-z0-9+/=]*|dev-internal-service-key[A-Za-z0-9-]*|dev_app_change_me[A-Za-z0-9_]*|JWT_SECRET\\s*[:=]\\s*\\S+|MYSQL_PASSWORD\\s*[:=]\\s*\\S+)",
+            Pattern.CASE_INSENSITIVE);
+
     /**
-     * Records an IVR unauthorized query / security event with masked caller identity,
-     * sanitized query text (no unnecessary PII), repeat-attempt tracking, dynamic risk scoring,
-     * and caller flagging without disconnecting legitimate patient calls.
+     * Backward-compatible wrapper without explicit ruleId/controlName.
      */
     public SecurityEvent recordIvrSecurityEvent(String eventType,
                                                 String baseSeverity,
@@ -87,12 +90,36 @@ public class AuditService {
                                                 String detectionReason,
                                                 String actionTaken,
                                                 boolean blocked) {
+        return recordIvrSecurityEvent(eventType, baseSeverity, callerMobileRaw, callSessionId, rawQuery,
+                detectedIntent, detectionReason, actionTaken, blocked, "", "IVR_SECURITY_PIPELINE");
+    }
+
+    /**
+     * Records an IVR unauthorized query / security event with masked caller identity,
+     * sanitized query text (no unnecessary PII), explicit rule/control attribution,
+     * repeat-attempt tracking, dynamic risk scoring, caller flagging, and paired AuditLog entry.
+     */
+    public SecurityEvent recordIvrSecurityEvent(String eventType,
+                                                String baseSeverity,
+                                                String callerMobileRaw,
+                                                String callSessionId,
+                                                String rawQuery,
+                                                String detectedIntent,
+                                                String detectionReason,
+                                                String actionTaken,
+                                                boolean blocked,
+                                                String ruleId,
+                                                String controlName) {
         String maskedCaller = (callerMobileRaw != null && !callerMobileRaw.isBlank())
                 ? PatientService.maskMobile(callerMobileRaw)
                 : "Private Caller";
         String safeQuery = sanitizeQueryForLog(rawQuery);
         String normBase = baseSeverity != null ? baseSeverity.toUpperCase() : "MEDIUM";
         String normType = truncate(eventType != null ? eventType : "UNAUTHORIZED_DB_INFO", 48);
+        String normControl = (controlName != null && !controlName.isBlank()) ? controlName.trim() : "IVR_SECURITY_PIPELINE";
+        String normRule = (ruleId != null && !ruleId.isBlank()) ? ruleId.trim() : "UNSPECIFIED";
+        String attributedReason = "[" + normControl + "/" + normRule + "] "
+                + (detectionReason != null && !detectionReason.isBlank() ? detectionReason : "Unauthorized IVR query detected");
 
         long sessionPrior = (callSessionId != null && !callSessionId.isBlank())
                 ? securityEventRepository.countBySourceComponentAndCallSessionId(IVR_SECURITY_SOURCE, callSessionId)
@@ -142,17 +169,31 @@ public class AuditService {
         ev.setCallSessionId(callSessionId);
         ev.setRequestedQuery(safeQuery);
         ev.setDetectedIntent(truncate(detectedIntent != null ? detectedIntent : normType, 64));
-        ev.setDetectionReason(truncate(detectionReason != null ? detectionReason : "Unauthorized IVR query detected", 495));
+        ev.setDetectionReason(truncate(attributedReason, 495));
         ev.setActionTaken(truncate(actionTaken != null ? actionTaken : "REFUSED", 32));
         ev.setRepeatCount(repeatCount);
         ev.setRiskScore(riskScore);
         ev.setCallerFlagged(callerFlagged);
         ev.setReviewStatus("OPEN");
         ev.setSummary(summary);
-        ev.setDetails("session=" + callSessionId + " | repeat=" + repeatCount + " | riskScore=" + riskScore + " | flagged=" + callerFlagged);
+        ev.setDetails("session=" + callSessionId + " | control=" + normControl + " | rule=" + normRule
+                + " | repeat=" + repeatCount + " | riskScore=" + riskScore + " | flagged=" + callerFlagged);
         ev.setCreatedAt(IstClock.now());
 
         SecurityEvent saved = securityEventRepository.save(ev);
+
+        // Paired immutable audit log entry (IST timestamp, zero raw PII)
+        logActionAs(
+                maskedCaller,
+                "IVR",
+                "IVR_SECURITY_BLOCKED",
+                "IVR_SESSION",
+                callSessionId != null ? callSessionId : "UNKNOWN",
+                "category=" + normType + " | severity=" + finalSeverity + " | control=" + normControl
+                        + " | rule=" + normRule + " | repeat=" + repeatCount + " | riskScore=" + riskScore
+                        + " | flagged=" + callerFlagged + " | blocked=" + blocked
+        );
+
         eventService.broadcast("SECURITY_EVENT", Map.of(
                 "id", saved.getId(),
                 "eventType", saved.getEventType(),
@@ -170,6 +211,8 @@ public class AuditService {
         if (raw == null || raw.isBlank()) return "";
         String s = PHONE_SCRUB.matcher(raw.trim()).replaceAll("[PHONE_REDACTED]");
         s = ABHA_SCRUB.matcher(s).replaceAll("[ABHA_REDACTED]");
+        s = PAT_CODE_SCRUB.matcher(s).replaceAll("[PATIENT_ID_REDACTED]");
+        s = SECRET_SCRUB.matcher(s).replaceAll("[SECRET_REDACTED]");
         return truncate(s, 480);
     }
 

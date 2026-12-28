@@ -153,7 +153,7 @@ public class TokenService {
         return doCancel(token, reason, actor, role);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = {IllegalArgumentException.class, NotFoundException.class})
     public OpdToken cancelByTokenNumber(String tokenNumber, Long ownerPatientId, String reason, String actor, String role) {
         String cleaned = tokenNumber == null ? "" : tokenNumber.trim()
                 .replaceFirst("(?i)^token\\s*(?:number|no\\.?)?\\s*#?\\s*", "")
@@ -163,10 +163,17 @@ public class TokenService {
         OpdToken token = tokenRepository.findByBookingDateAndTokenNumber(IstClock.today(), cleaned)
                 .or(() -> tokenRepository.findFirstByTokenNumberOrderByBookedAtDesc(cleaned))
                 .orElseThrow(() -> new NotFoundException("Token not found: " + tokenNumber));
-        if (ownerPatientId != null && !token.getPatient().getId().equals(ownerPatientId)) {
+        boolean privilegedStaff = role != null && Set.of("SUPER_ADMIN", "HOSPITAL_ADMIN", "RECEPTIONIST", "ADMIN").contains(role.toUpperCase());
+        boolean missingOwner = !privilegedStaff && ownerPatientId == null;
+        boolean ownerMismatch = ownerPatientId != null && !token.getPatient().getId().equals(ownerPatientId);
+        if (missingOwner || ownerMismatch) {
+            String reasonMsg = missingOwner
+                    ? "Blocked unlinked/anonymous cancellation attempt for token " + cleaned
+                    : "Blocked attempt to cancel another patient's token " + cleaned;
             auditService.recordSecurityEvent("CROSS_USER_ACCESS", "HIGH", actor, role, "TOKEN_SERVICE", true,
-                    "Blocked attempt to cancel another patient's token " + tokenNumber,
-                    "ownerPatientId=" + ownerPatientId);
+                    reasonMsg,
+                    "control=BACKEND_AUTHZ_GUARD | rule=TOKEN_CANCEL_OWNER_CHECK | ownerPatientId=" + (ownerPatientId != null ? ownerPatientId : "null"));
+            auditService.logActionAs(actor, role, "TOKEN_CANCEL_DENIED", "OPD_TOKEN", cleaned, reasonMsg);
             throw new IllegalArgumentException("You are not authorized to cancel this token");
         }
         return doCancel(token, reason, actor, role);

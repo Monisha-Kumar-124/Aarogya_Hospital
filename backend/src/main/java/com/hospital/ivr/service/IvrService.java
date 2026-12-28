@@ -35,6 +35,7 @@ public class IvrService {
     private final AiClientService aiClientService;
     private final AuditService auditService;
     private final RealtimeEventService eventService;
+    private final IvrSecurityGuard ivrSecurityGuard;
 
     // Lightweight in-memory TTL caches to eliminate repeated N+1 queries on every IVR turn
     private volatile List<Map<String, Object>> cachedDepts = List.of();
@@ -59,7 +60,8 @@ public class IvrService {
                       SmsService smsService,
                       AiClientService aiClientService,
                       AuditService auditService,
-                      RealtimeEventService eventService) {
+                      RealtimeEventService eventService,
+                      IvrSecurityGuard ivrSecurityGuard) {
         this.sessionRepository = sessionRepository;
         this.turnRepository = turnRepository;
         this.departmentRepository = departmentRepository;
@@ -74,6 +76,7 @@ public class IvrService {
         this.aiClientService = aiClientService;
         this.auditService = auditService;
         this.eventService = eventService;
+        this.ivrSecurityGuard = ivrSecurityGuard;
     }
 
     private void invalidateDeptCache() {
@@ -181,7 +184,78 @@ public class IvrService {
         }
 
         String input = (userText != null && !userText.isBlank()) ? userText.trim() : (dtmfDigit != null ? dtmfDigit.trim() : "");
-        addTurn(session, "PATIENT", session.getSelectedLanguage(), session.getCurrentStage(), "USER_INPUT", input);
+
+        // Independent backend security gate — runs BEFORE transcript save, RAG, AI service, or any DB action
+        IvrSecurityGuard.Decision guardDecision = ivrSecurityGuard.evaluateInput(input, session.getPatient());
+        if (guardDecision.blocked()) {
+            String lang = session.getSelectedLanguage();
+            String safeInputLog = "[REFUSED_QUERY] " + ivrSecurityGuard.sanitizeTextForLog(input);
+            addTurn(session, "PATIENT", lang, session.getCurrentStage(), "SECURITY_REFUSAL", safeInputLog);
+
+            SecurityEvent savedSec = auditService.recordIvrSecurityEvent(
+                    guardDecision.eventType(),
+                    guardDecision.severity(),
+                    session.getCallerMobile(),
+                    callSid,
+                    input,
+                    guardDecision.eventType(),
+                    guardDecision.reason(),
+                    "REFUSED",
+                    true,
+                    guardDecision.ruleId(),
+                    guardDecision.controlName());
+
+            String refusal = ivrSecurityGuard.refusalFor(guardDecision.eventType(), lang);
+            long tTts = System.nanoTime();
+            Map<String, Object> audio = safeTts(refusal, lang);
+            long ttsMs = (System.nanoTime() - tTts) / 1_000_000L;
+
+            session.setCurrentStage("RECEPTION_ASSIST");
+            session.setDurationSeconds((int) Math.max(1, Duration.between(session.getStartedAt(), IstClock.now()).toSeconds()));
+            sessionRepository.save(session);
+            addTurn(session, "IVR", lang, "RECEPTION_ASSIST", guardDecision.eventType(), refusal);
+            eventService.broadcast("IVR_CALL_UPDATED", sessionSummaryDto(session));
+
+            Map<String, Object> secAlert = new LinkedHashMap<>();
+            secAlert.put("eventId", savedSec.getId());
+            secAlert.put("category", savedSec.getEventType());
+            secAlert.put("severity", savedSec.getSeverity());
+            secAlert.put("repeatCount", savedSec.getRepeatCount());
+            secAlert.put("riskScore", savedSec.getRiskScore());
+            secAlert.put("callerFlagged", savedSec.isCallerFlagged());
+            secAlert.put("actionTaken", savedSec.getActionTaken());
+            secAlert.put("ruleId", guardDecision.ruleId());
+            secAlert.put("control", guardDecision.controlName());
+
+            Map<String, Object> outcome = new LinkedHashMap<>();
+            outcome.put("securityBlocked", true);
+            outcome.put("securityEventId", savedSec.getId());
+            outcome.put("callerFlagged", savedSec.isCallerFlagged());
+            outcome.put("ruleId", guardDecision.ruleId());
+            outcome.put("control", guardDecision.controlName());
+
+            long backendTotalMs = (System.nanoTime() - tStart) / 1_000_000L;
+            Map<String, Object> resp = new LinkedHashMap<>();
+            resp.put("callSid", callSid);
+            resp.put("language", lang);
+            resp.put("stage", "RECEPTION_ASSIST");
+            resp.put("callStatus", session.getCallStatus());
+            resp.put("intent", guardDecision.eventType());
+            resp.put("action", "SECURITY_REFUSAL");
+            resp.put("reply", refusal);
+            resp.put("verified", session.isVerified());
+            resp.put("patientLinked", session.getPatient() != null);
+            resp.put("patientName", session.getPatient() != null ? session.getPatient().getFullName() : null);
+            resp.put("abhaLinked", session.getPatient() != null && session.getPatient().isAbhaLinked());
+            resp.put("bookedTokenNumber", session.getBookedTokenNumber());
+            resp.put("tokenAnnouncedAloud", false);
+            resp.put("actionOutcome", outcome);
+            resp.put("securityAlert", secAlert);
+            resp.put("token", null);
+            resp.put("audio", audio);
+            resp.put("timingsMs", Map.of("aiMs", 0, "ragMs", 0, "llmMs", 0, "ttsMs", ttsMs, "backendTotalMs", backendTotalMs));
+            return resp;
+        }
 
         List<Map<String, Object>> liveDepts = listLiveDepartments();
         List<Map<String, Object>> liveDoctors = listLiveDoctors();
@@ -232,6 +306,13 @@ public class IvrService {
         @SuppressWarnings("unchecked")
         Map<String, Object> slots = aiResult.get("slots") instanceof Map ? (Map<String, Object>) aiResult.get("slots") : Map.of();
 
+        // Persist sanitized patient turn (never persist raw unauthorized/injection payloads or stray PII)
+        String safePatientTurn = "SECURITY_REFUSAL".equals(action)
+                ? "[REFUSED_QUERY] " + ivrSecurityGuard.sanitizeTextForLog(input)
+                : ivrSecurityGuard.sanitizeTextForLog(input);
+        addTurn(session, "PATIENT", session.getSelectedLanguage(), session.getCurrentStage(),
+                "SECURITY_REFUSAL".equals(action) ? "SECURITY_REFUSAL" : "USER_INPUT", safePatientTurn);
+
         Map<String, Object> actionOutcome = new LinkedHashMap<>();
         Map<String, Object> securityAlert = null;
         OpdToken confirmedToken = null;
@@ -251,6 +332,8 @@ public class IvrService {
                 String reason = String.valueOf(secEv.getOrDefault("reason",
                         aiResult.getOrDefault("securityReason", "Unauthorized internal query detected")));
                 String actionTaken = String.valueOf(secEv.getOrDefault("actionTaken", "REFUSED"));
+                String ruleId = String.valueOf(secEv.getOrDefault("ruleId", ""));
+                String controlName = String.valueOf(secEv.getOrDefault("control", "AI_IVR_SECURITY"));
 
                 SecurityEvent savedSec = auditService.recordIvrSecurityEvent(
                         evType,
@@ -261,7 +344,9 @@ public class IvrService {
                         detectedIntent,
                         reason,
                         actionTaken,
-                        true);
+                        true,
+                        ruleId,
+                        controlName);
 
                 securityAlert = new LinkedHashMap<>();
                 securityAlert.put("eventId", savedSec.getId());
@@ -271,9 +356,13 @@ public class IvrService {
                 securityAlert.put("riskScore", savedSec.getRiskScore());
                 securityAlert.put("callerFlagged", savedSec.isCallerFlagged());
                 securityAlert.put("actionTaken", savedSec.getActionTaken());
+                securityAlert.put("ruleId", ruleId);
+                securityAlert.put("control", controlName);
                 actionOutcome.put("securityBlocked", true);
                 actionOutcome.put("securityEventId", savedSec.getId());
                 actionOutcome.put("callerFlagged", savedSec.isCallerFlagged());
+                actionOutcome.put("ruleId", ruleId);
+                actionOutcome.put("control", controlName);
             }
             case "SET_LANGUAGE" -> {
                 replyModifiedByBackend = true;
@@ -397,15 +486,23 @@ public class IvrService {
             case "CANCEL_TOKEN" -> {
                 replyModifiedByBackend = true;
                 String tokNum = String.valueOf(slots.getOrDefault("token_number", session.getBookedTokenNumber() != null ? session.getBookedTokenNumber() : ""));
-                if (tokNum.isBlank()) {
+                if (session.getPatient() == null) {
+                    auditService.recordIvrSecurityEvent(
+                            "CROSS_USER_ACCESS", "HIGH", session.getCallerMobile(), callSid, input,
+                            "CANCEL_TOKEN", "Unlinked caller attempted token cancellation without matching session profile",
+                            "REFUSED", true, "BE_CANCEL_UNLINKED_01", "BACKEND_AUTHZ_GUARD");
+                    reply = localized(nextLang,
+                            "I'm sorry, I can only cancel a token linked to your active caller profile. Please share your registered 10-digit mobile number first.",
+                            "மன்னிக்கவும், உங்கள் பதிவு செய்யப்பட்ட மொபைல் எண்ணுடன் இணைக்கப்பட்ட டோக்கனை மட்டுமே ரத்து செய்ய முடியும்.",
+                            "Sorry, unga registered mobile number-oda link aana token-a mattum cancel panna mudiyum.");
+                } else if (tokNum.isBlank()) {
                     reply = localized(nextLang,
                             "Please share the OPD token number to cancel, for example token 3.",
                             "ரத்து செய்ய வேண்டிய ஓபிடி டோக்கன் எண்ணைக் கூறவும்.",
                             "Cancel panna vendiya OPD token number sollunga.");
                 } else {
                     try {
-                        Long patientId = session.getPatient() != null ? session.getPatient().getId() : null;
-                        OpdToken cancelled = tokenService.cancelByTokenNumber(tokNum, patientId, "Cancelled via Reception Helpline", "ivr-system", "IVR");
+                        OpdToken cancelled = tokenService.cancelByTokenNumber(tokNum, session.getPatient().getId(), "Cancelled via Reception Helpline", "ivr-system", "IVR");
                         invalidateDeptCache();
                         actionOutcome.put("cancelledToken", cancelled.getTokenNumber());
                         reply = localized(nextLang,
@@ -438,7 +535,41 @@ public class IvrService {
                 }
                 nextStage = "RECEPTION_ASSIST";
             }
-            case "DOCTOR_AVAILABILITY", "CONSULTATION_TIMINGS", "DEPARTMENT_INFO", "HOSPITAL_INFO", "POLICY_INFO", "LIST_DEPARTMENTS", "MY_BOOKING" -> {
+            case "MY_BOOKING" -> {
+                // Backend strictly enforces session-scoped booking retrieval; never trust AI-generated text
+                replyModifiedByBackend = true;
+                nextStage = "RECEPTION_ASSIST";
+                if (session.getPatient() == null) {
+                    reply = localized(nextLang,
+                            "I don't see a linked profile on this number yet. Please share your 10-digit mobile number or your name, age, and gender to check or book a token.",
+                            "இந்த எண்ணில் பதிவு இல்லை. உங்கள் 10 இலக்க மொபைல் எண் அல்லது பெயர், வயது, பாலினம் கூறவும்.",
+                            "Indha number-la profile illai. Unga 10-digit mobile number illa name, age, gender sollunga.");
+                } else if (activeTokensToday.isEmpty()) {
+                    reply = localized(nextLang,
+                            "You have no active OPD bookings for today, " + session.getPatient().getFullName() + ". Would you like me to book a token for you?",
+                            session.getPatient().getFullName() + ", இன்று உங்களுக்கு செயலில் உள்ள ஓபிடி டோக்கன் இல்லை. டோக்கன் பதிவு செய்யட்டுமா?",
+                            session.getPatient().getFullName() + ", today ungaluku active booking illai. Token book pannalama?");
+                } else if (activeTokensToday.size() == 1) {
+                    Map<String, Object> t = activeTokensToday.get(0);
+                    reply = localized(nextLang,
+                            "You have 1 active token today, " + session.getPatient().getFullName() + ": " + t.get("tokenNumber") + " for " + t.get("departmentName") + " with " + t.getOrDefault("doctorName", "your doctor") + ", Queue #" + t.getOrDefault("queuePosition", "-") + ".",
+                            session.getPatient().getFullName() + ", இன்று உங்கள் டோக்கன்: " + t.get("tokenNumber") + " (" + t.get("departmentName") + ", வரிசை எண் " + t.getOrDefault("queuePosition", "-") + ").",
+                            session.getPatient().getFullName() + ", today unga token: " + t.get("tokenNumber") + " (" + t.get("departmentName") + ", Queue #" + t.getOrDefault("queuePosition", "-") + ").");
+                } else {
+                    StringBuilder sb = new StringBuilder();
+                    int lim = Math.min(3, activeTokensToday.size());
+                    for (int i = 0; i < lim; i++) {
+                        Map<String, Object> t = activeTokensToday.get(i);
+                        if (i > 0) sb.append(", ");
+                        sb.append(t.get("tokenNumber")).append(" (").append(t.get("departmentName")).append(", Queue #").append(t.getOrDefault("queuePosition", "-")).append(")");
+                    }
+                    reply = localized(nextLang,
+                            "You have " + activeTokensToday.size() + " active tokens today, " + session.getPatient().getFullName() + ": " + sb + ".",
+                            session.getPatient().getFullName() + ", இன்று உங்களுக்கு " + activeTokensToday.size() + " டோக்கன்கள் உள்ளன: " + sb + ".",
+                            session.getPatient().getFullName() + ", today " + activeTokensToday.size() + " active tokens iruku: " + sb + ".");
+                }
+            }
+            case "DOCTOR_AVAILABILITY", "CONSULTATION_TIMINGS", "DEPARTMENT_INFO", "HOSPITAL_INFO", "POLICY_INFO", "LIST_DEPARTMENTS" -> {
                 nextStage = "RECEPTION_ASSIST";
             }
             case "END_CALL" -> {
@@ -453,6 +584,17 @@ public class IvrService {
                     nextStage = "RECEPTION_ASSIST";
                 }
             }
+        }
+
+        // Always scrub outgoing reply before TTS, transcript persistence, or HTTP response
+        String scrubbedReply = ivrSecurityGuard.scrubReply(reply, session.getPatient());
+        if (!scrubbedReply.equals(reply)) {
+            reply = scrubbedReply;
+            replyModifiedByBackend = true;
+            auditService.recordIvrSecurityEvent(
+                    "SENSITIVE_EXPOSURE_PREVENTED", "CRITICAL", session.getCallerMobile(), callSid, input,
+                    intent, "Backend output scrubber redacted sensitive data before returning IVR reply",
+                    "REDACTED", true, "BE_OUTPUT_SCRUB_01", "BACKEND_OUTPUT_SCRUBBER");
         }
 
         // Reuse inline TTS synthesized by ai-service when the backend did not modify reply (saves 1 full HTTP hop!)

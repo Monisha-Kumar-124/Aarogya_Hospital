@@ -157,7 +157,6 @@ async def evaluate(per_lang: int = 5) -> dict:
             "samples": len(v["wer"]),
             "avgWer": round(sum(v["wer"]) / len(v["wer"]), 3),
             "avgCer": round(sum(v["cer"]) / len(v["cer"]), 3),
-            "wordAccuracyPct": round(max(0.0, 1.0 - (sum(v["wer"]) / len(v["wer"]))) * 100.0, 1),
             "avgLatencyMs": round(sum(v["lat"]) / len(v["lat"]), 1),
         } for l, v in by_lang.items()
     }
@@ -165,14 +164,15 @@ async def evaluate(per_lang: int = 5) -> dict:
     report = {
         "timestamp": datetime.utcnow().isoformat() + "Z",
         "model": f"faster-whisper ({settings.whisper_model}, {settings.whisper_compute_type}, CPU threads={settings.whisper_cpu_threads})",
-        "methodology": "Synthetic TTS-to-ASR roundtrip using Dataset 6 transcripts plus accent & SNR noise robustness tests (no real human-speech fine-tuning claimed).",
+        "methodology": "Synthetic TTS-to-ASR roundtrip using Dataset 6 transcripts (15 clips) plus a 1-sentence synthetic gTTS smoke check across 4 TLDs and 3 white-noise SNR levels. NOT a valid real-human or multi-accent ASR benchmark; human speech WER is NOT evaluated.",
+        "accentEvaluationStatus": "NOT EVALUATED on real human speech or diverse sentences. The 4-TLD entry below tests 1 synthetic gTTS sentence only.",
         "evaluatedSamples": len(samples),
         "avgWer": round(sum(all_wer) / len(all_wer), 3) if all_wer else None,
         "avgCer": round(sum(all_cer) / len(all_cer), 3) if all_cer else None,
         "avgLatencyMs": round(sum(all_lat) / len(all_lat), 1) if all_lat else None,
         "byLanguage": summary_lang,
-        "accentRobustness": accent_results,
-        "noiseRobustness": noise_results,
+        "singleSentenceSyntheticTldSmokeCheck": accent_results,
+        "noiseSmokeCheck": noise_results,
         "samples": samples,
     }
     out_dir = Path(settings.eval_results_dir)

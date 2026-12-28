@@ -51,7 +51,8 @@ Outpatient departments (OPDs) in Indian hospitals face severe front-desk congest
 ## 8. Limitations & Future Enhancements
 - **CPU-only Host**: No NVIDIA GPU available; `large-v3-turbo` and `qwen3:4b` run on CPU (slower than GPU), and QLoRA/Whisper fine-tuning scripts are provided for GPU deployment rather than run on CPU.
 - **Telephony Mock Mode**: Real inbound calls require provisioning a commercial virtual number (Exotel, Airtel Business, Tata Tele, or Twilio) and completing India DLT SMS registration.
-- **Synthetic ASR Benchmark**: WER/CER evaluation uses synthetic TTS-to-ASR roundtrips plus accent/noise perturbations; production benchmarking should include real human-recorded Tamil and English hospital calls.
+- **Synthetic ASR Benchmark**: WER/CER evaluation uses synthetic TTS-to-ASR roundtrips only (`15` clips plus `1`-sentence synthetic TLD/SNR smoke checks). Real human-recorded and multi-accent Tamil/English hospital speech WER are **NOT evaluated**.
+- **Model Inversion Defence**: **NOT implemented or evaluated.**
 - **Future Enhancements**: Redis-backed distributed SSE pub/sub for horizontal scaling, real-time WebRTC audio streaming, additional Indian languages (Hindi, Telugu, Malayalam, Kannada), and ABDM sandbox integration with legal consent flows.
 
 ## 9. Related Documentation

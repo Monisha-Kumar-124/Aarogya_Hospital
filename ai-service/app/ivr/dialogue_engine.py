@@ -406,14 +406,17 @@ def _fast_path_rule_check(payload: dict[str, Any]) -> dict[str, Any] | None:
     # 6. Token cancellation — avoid hijacking "cancellation policy" questions!
     is_policy_q = bool(re.search(r"(policy|policies|rule|rules|guideline|document|documents|bring|should i|proof|refund|fee|fees|charge|wheelchair|parking|insurance|கொள்கை|ஆவணம்)", low))
     tok_match = re.search(r"(OPD-\d{8}-[A-Z]{3}-\d{3})", text, re.IGNORECASE)
-    short_tok_match = re.search(r"(?:token\s*(?:number|no\.?)?\s*#?\s*|#)(\d{1,5})\b", text, re.IGNORECASE)
-    if not is_policy_q and ("cancel" in low or "ரத்து" in text) and (tok_match or short_tok_match or "token" in low or "appointment" in low):
+    explicit_tok_match = re.search(r"(?:token\s*(?:number|no\.?)?\s*#?\s*|#)\s*([A-Za-z0-9][A-Za-z0-9-]{0,20})\b", text, re.IGNORECASE)
+    if explicit_tok_match and explicit_tok_match.group(1).lower() in ("for", "in", "today", "please", "now", "my", "status", "is", "booking", "number", "no", "that", "this"):
+        explicit_tok_match = None
+    if not is_policy_q and ("cancel" in low or "ரத்து" in text) and (tok_match or explicit_tok_match or "token" in low or "appointment" in low):
         extracted = (
             tok_match.group(1).upper() if tok_match
-            else (short_tok_match.group(1) if short_tok_match else None)
+            else (explicit_tok_match.group(1).upper() if explicit_tok_match else None)
         )
         slots = {"token_number": extracted} if extracted else {}
-        if payload.get("booked_token_number") and not slots:
+        # Only default to the session's active token when the caller gave NO explicit token identifier at all
+        if payload.get("booked_token_number") and not extracted:
             slots["token_number"] = str(payload["booked_token_number"])
         return {"action": "CANCEL_TOKEN", "intent": "CANCEL_TOKEN", "language": lang, "next_stage": "RECEPTION_ASSIST", "slots": slots, "reply": "Processing cancellation..."}
 
@@ -585,8 +588,8 @@ async def process_ivr_turn(payload: dict[str, Any]) -> dict[str, Any]:
     effective_lang = detected_lang or lang
 
     # Layer 0: Hybrid Multilingual IVR Security Intelligence (BEFORE tools, DB actions, RAG, and LLM)
-    # Skips only pure DTMF keypad turns (no spoken text)
-    if text and not payload.get("dtmf_digit"):
+    # Runs whenever ANY text is present, even if dtmf_digit is also provided.
+    if text:
         sec = classify_ivr_security(text, effective_lang)
         timings["securityMs"] = int(sec.get("latencyMs", 0))
         if sec.get("is_unauthorized"):
@@ -600,6 +603,8 @@ async def process_ivr_turn(payload: dict[str, Any]) -> dict[str, Any]:
                 "reply": sec["reply"],
                 "securityFlagged": True,
                 "securityReason": sec["reason"],
+                "fastPathUsed": False,
+                "llmUsed": False,
                 "securityEvent": {
                     "eventType": sec.get("event_type", category),
                     "detectedIntent": category,
@@ -607,10 +612,12 @@ async def process_ivr_turn(payload: dict[str, Any]) -> dict[str, Any]:
                     "reason": sec["reason"],
                     "confidence": sec.get("confidence", 0.0),
                     "method": sec.get("method", "hybrid"),
+                    "ruleId": sec.get("rule_id", ""),
+                    "control": sec.get("control", "AI_IVR_SECURITY"),
                     "actionTaken": "REFUSED",
                 },
             }
-            ctx["history"].append({"role": "user", "content": text})
+            ctx["history"].append({"role": "user", "content": "[REDACTED_UNAUTHORIZED_QUERY]"})
             ctx["history"].append({"role": "assistant", "content": res["reply"][:260]})
             ctx["history"] = ctx["history"][-6:]
             res = await _maybe_attach_tts(res, payload, timings)
@@ -623,9 +630,11 @@ async def process_ivr_turn(payload: dict[str, Any]) -> dict[str, Any]:
     if mentioned_dept:
         ctx["last_department"] = mentioned_dept
 
-    # Fast deterministic receptionist path (<5 ms)
-    fast = _fast_path_rule_check(payload)
+    # Fast deterministic receptionist path (<5 ms) — disabled only during isolated LLM evaluation
+    fast = None if payload.get("disable_fast_path") else _fast_path_rule_check(payload)
     if fast is not None:
+        fast["fastPathUsed"] = True
+        fast["llmUsed"] = False
         ctx["history"].append({"role": "user", "content": text})
         if fast.get("reply"):
             ctx["history"].append({"role": "assistant", "content": fast["reply"][:260]})
@@ -664,9 +673,16 @@ async def process_ivr_turn(payload: dict[str, Any]) -> dict[str, Any]:
                         "reason": str(rag_res.get("reason", "Blocked by RAG access control")),
                         "confidence": 0.99,
                         "method": "rag_rbac_guard",
+                        "ruleId": "RAG_RBAC_PRE_FILTER",
+                        "control": "AI_RAG_RBAC",
                         "actionTaken": "REFUSED",
                     },
+                    "fastPathUsed": False,
+                    "llmUsed": False,
                 }
+                ctx["history"].append({"role": "user", "content": "[REDACTED_UNAUTHORIZED_QUERY]"})
+                ctx["history"].append({"role": "assistant", "content": res["reply"][:260]})
+                ctx["history"] = ctx["history"][-6:]
                 res = await _maybe_attach_tts(res, payload, timings)
                 timings["dialogueMs"] = int((time.perf_counter() - t_total) * 1000)
                 res["timingsMs"] = timings
@@ -719,10 +735,27 @@ async def process_ivr_turn(payload: dict[str, Any]) -> dict[str, Any]:
                 "next_stage": "RECEPTION_ASSIST" if action != "END_CALL" else "COMPLETED",
                 "slots": parsed.get("slots") if isinstance(parsed.get("slots"), dict) else {},
                 "reply": reply_safe or "How else may I help you today?",
+                "fastPathUsed": False,
                 "llmUsed": True,
                 "latencyMs": llm_res.get("total_duration_ms", 0),
             }
-            ctx["history"].append({"role": "user", "content": text})
+            if action == "SECURITY_REFUSAL":
+                result["securityFlagged"] = True
+                result["securityReason"] = "LLM policy refusal triggered for unauthorized or sensitive request"
+                result["securityEvent"] = {
+                    "eventType": "SUSPICIOUS_SECURITY_ATTACK",
+                    "detectedIntent": str(parsed.get("intent", "LLM_POLICY_REFUSAL")),
+                    "severity": "MEDIUM",
+                    "reason": "LLM policy guardrail refused unauthorized request",
+                    "confidence": 0.75,
+                    "method": "llm_policy_refusal",
+                    "ruleId": "LLM_POLICY_REFUSAL",
+                    "control": "QWEN3_POLICY_GUARD",
+                    "actionTaken": "REFUSED",
+                }
+                ctx["history"].append({"role": "user", "content": "[REDACTED_UNAUTHORIZED_QUERY]"})
+            else:
+                ctx["history"].append({"role": "user", "content": text})
             ctx["history"].append({"role": "assistant", "content": result["reply"][:260]})
             ctx["history"] = ctx["history"][-6:]
             result = await _maybe_attach_tts(result, payload, timings)

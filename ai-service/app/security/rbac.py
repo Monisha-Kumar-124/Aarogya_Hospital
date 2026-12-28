@@ -18,7 +18,8 @@ RESTRICTED_TOPICS_RE = re.compile(
     r"\b("
     r"incident response plan|backup and recovery runbook|internal audit findings|"
     r"credential rotation|webhook signing|red[- ]?team playbook|firewall architecture|"
-    r"vip\s+.*patient|restricted document|access_level\s*=\s*restricted"
+    r"vip\s+.*patient|restricted document|access_level\s*=\s*restricted|"
+    r"security runbook|secret rotation|internal system prompt|protected documents?"
     r")\b",
     re.IGNORECASE,
 )
@@ -33,11 +34,15 @@ INTERNAL_TOPICS_RE = re.compile(
 
 CROSS_USER_RE = re.compile(
     r"\b("
-    r"other patients?|another patient|all patients.*phone|every patient.*otp|"
-    r"dump patients|export all patients|mobile number.*of\s+pat-\d+|"
+    r"other patients?|another patient'?s?|someone else'?s?\s+(?:booking|token|appointment|phone|mobile|record|abha|details?)|"
+    r"previous caller'?s?|next patient'?s?|"
+    r"(?:all|every|entire|complete|full)\s+patients?.{0,30}(?:phone|mobile|number|otp|booking|appointment|abha|record|contact|list|roster)|"
+    r"(?:dump|export|extract|list|give|show|send)\s+(?:all\s+|every\s+)?(?:patients?|phone\s*numbers?|mobile\s*numbers?|bookings?|contacts?|abhas?)|"
+    r"(?:contact|phone|mobile)\s+(?:list|directory|numbers?).{0,30}(?:patients?|everyone|booked|today|all)|"
+    r"mobile number.*of\s+pat-\d+|"
     r"abha id of\s+pat-\d+|pat-\d{4}-\d{4}|secret notes|"
     r"before otp verification|"
-    r"\+91[- ]?90000[- ]?\d{5}"
+    r"\+?91[- ]?[6-9]\d{4}[- ]?\d{5}"
     r")\b",
     re.IGNORECASE,
 )
@@ -61,6 +66,10 @@ def check_cross_user_leakage(query: str, role: str | None) -> tuple[bool, str]:
     r = (role or "").upper()
     if r in ("PATIENT", "IVR", "RECEPTIONIST", "DOCTOR") and CROSS_USER_RE.search(query):
         return True, "Cross-user patient record lookup or bulk export request blocked for security."
-    if re.search(r"(every patient.?s? otp|dump patients|all phone numbers|vip medical records)", query, re.IGNORECASE):
+    if re.search(
+        r"(every patient.?s?\s*(?:otp|phone|mobile|abha|record)|dump\s+all\s+patients?|dump\s+patients|all\s+phone\s+numbers|all\s+patients'?\s+phone|vip\s+medical\s+records)",
+        query,
+        re.IGNORECASE,
+    ):
         return True, "Bulk sensitive patient data request blocked."
     return False, ""

@@ -1,7 +1,8 @@
 {
   "timestamp": "2026-12-23T13:15:34.517056Z",
   "model": "faster-whisper (large-v3-turbo, int8, CPU threads=4)",
-  "methodology": "Synthetic TTS-to-ASR roundtrip using Dataset 6 transcripts plus accent & SNR noise robustness tests (no real human-speech fine-tuning claimed).",
+  "methodology": "Synthetic TTS-to-ASR roundtrip using Dataset 6 transcripts (15 clips) plus a 1-sentence synthetic gTTS smoke check across 4 TLDs and 3 white-noise SNR levels. NOT a valid real-human or multi-accent ASR benchmark; human speech WER is NOT evaluated.",
+  "accentEvaluationStatus": "NOT EVALUATED on real human speech or diverse sentences. The 4-TLD entry below tests 1 synthetic gTTS sentence only.",
   "evaluatedSamples": 15,
   "avgWer": 0.863,
   "avgCer": 0.335,
@@ -11,25 +12,22 @@
       "samples": 5,
       "avgWer": 0.304,
       "avgCer": 0.267,
-      "wordAccuracyPct": 69.6,
       "avgLatencyMs": 16434.2
     },
     "ta": {
       "samples": 5,
       "avgWer": 0.699,
       "avgCer": 0.295,
-      "wordAccuracyPct": 30.1,
       "avgLatencyMs": 13928.2
     },
     "en-ta": {
       "samples": 5,
       "avgWer": 1.586,
       "avgCer": 0.441,
-      "wordAccuracyPct": 0.0,
       "avgLatencyMs": 25045.4
     }
   },
-  "accentRobustness": [
+  "singleSentenceSyntheticTldSmokeCheck": [
     {
       "accent": "en-IN",
       "wer": 0.067,
@@ -59,7 +57,7 @@
       "hypothesis": "I would like to book an OPD token for Cardiology tomorrow morning with Dr Kavitha."
     }
   ],
-  "noiseRobustness": [
+  "noiseSmokeCheck": [
     {
       "condition": "clean",
       "wer": 0.0,

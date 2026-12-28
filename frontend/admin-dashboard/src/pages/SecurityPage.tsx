@@ -39,6 +39,8 @@ const ALERT_CATEGORIES = [
   'UNAUTHORIZED_INTERNAL_CREDS',
   'SUSPICIOUS_SECURITY_ATTACK',
   'RESTRICTED_ACCESS_ATTEMPT',
+  'CROSS_USER_ACCESS',
+  'SENSITIVE_EXPOSURE_PREVENTED',
 ];
 
 export const SecurityPage: React.FC<{ refreshTick: number }> = ({ refreshTick }) => {
