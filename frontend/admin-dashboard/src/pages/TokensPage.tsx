@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Search, Plus, X, Ban } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, fmtDateTime, todayIstDate } from '../lib/api';
 import { StatusBadge } from '../components/StatusBadge';
 
 export const TokensPage: React.FC<{ refreshTick: number }> = ({ refreshTick }) => {
@@ -12,7 +12,7 @@ export const TokensPage: React.FC<{ refreshTick: number }> = ({ refreshTick }) =
   const [status, setStatus] = useState('');
   const [departments, setDepartments] = useState<any[]>([]);
   const [showBook, setShowBook] = useState(false);
-  const [bookForm, setBookForm] = useState({ patientId: '1', departmentCode: 'GEN', bookingDate: new Date().toISOString().slice(0, 10), notes: '' });
+  const [bookForm, setBookForm] = useState({ patientId: '1', departmentCode: 'GEN', bookingDate: todayIstDate(), notes: '' });
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -97,7 +97,7 @@ export const TokensPage: React.FC<{ refreshTick: number }> = ({ refreshTick }) =
                 <th className="th-cell">Token #</th>
                 <th className="th-cell">Patient</th>
                 <th className="th-cell">Department / Doctor</th>
-                <th className="th-cell">Date</th>
+                <th className="th-cell">Date / Booked (IST)</th>
                 <th className="th-cell">Queue</th>
                 <th className="th-cell">Source</th>
                 <th className="th-cell">Status</th>
@@ -116,7 +116,10 @@ export const TokensPage: React.FC<{ refreshTick: number }> = ({ refreshTick }) =
                     <div>{t.departmentName}</div>
                     <div className="text-[11px] text-slate-500">{t.doctorName}</div>
                   </td>
-                  <td className="td-cell text-xs">{t.bookingDate}</td>
+                  <td className="td-cell text-xs whitespace-nowrap">
+                    <div>{t.bookingDate}</div>
+                    <div className="text-[11px] text-slate-400">{fmtDateTime(t.bookedAt)}</div>
+                  </td>
                   <td className="td-cell font-semibold">#{t.queuePosition}</td>
                   <td className="td-cell text-xs">{t.bookingSource}</td>
                   <td className="td-cell"><StatusBadge value={t.status} /></td>

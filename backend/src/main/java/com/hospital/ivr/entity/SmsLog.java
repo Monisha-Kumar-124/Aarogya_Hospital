@@ -32,7 +32,7 @@ public class SmsLog {
     private String messageBody;
 
     @Column(name = "sent_at", nullable = false)
-    private LocalDateTime sentAt = LocalDateTime.now();
+    private LocalDateTime sentAt = com.hospital.ivr.config.IstClock.now();
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

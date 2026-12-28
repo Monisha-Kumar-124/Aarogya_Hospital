@@ -1,12 +1,12 @@
 package com.hospital.ivr.service;
 
+import com.hospital.ivr.config.IstClock;
 import com.hospital.ivr.entity.OpdToken;
 import com.hospital.ivr.entity.SmsLog;
 import com.hospital.ivr.repository.SmsLogRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.Map;
 
 @Service
@@ -33,7 +33,7 @@ public class SmsService {
         log.setTokenNumber(tokenNumber);
         log.setCallSid(callSid);
         log.setMessageBody(body);
-        log.setSentAt(LocalDateTime.now());
+        log.setSentAt(IstClock.now());
         SmsLog saved = smsLogRepository.save(log);
         eventService.broadcast("SMS_SENT", Map.of(
                 "id", saved.getId(),

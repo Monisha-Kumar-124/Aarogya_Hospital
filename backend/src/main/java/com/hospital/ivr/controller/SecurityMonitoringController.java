@@ -122,7 +122,9 @@ public class SecurityMonitoringController {
                     m.put("attemptCount", ((Number) r[1]).longValue());
                     m.put("maxRiskScore", r[2] != null ? ((Number) r[2]).intValue() : 0);
                     m.put("flagged", flagged);
-                    m.put("lastSeenAt", r[4] != null ? r[4].toString() : null);
+                    m.put("lastSeenAt", r[4] instanceof LocalDateTime ldt
+                            ? com.hospital.ivr.config.IstClock.formatIso(ldt)
+                            : (r[4] != null ? r[4].toString() : null));
                     m.put("highestSeverity", maxSev);
                     return m;
                 }).toList();
@@ -131,7 +133,7 @@ public class SecurityMonitoringController {
                 .filter(c -> Boolean.TRUE.equals(c.get("flagged")))
                 .count();
 
-        LocalDateTime since = LocalDate.now().minusDays(clampedDays - 1L).atStartOfDay();
+        LocalDateTime since = com.hospital.ivr.config.IstClock.today().minusDays(clampedDays - 1L).atStartOfDay();
         List<Map<String, Object>> timeline = eventRepository.ivrTimeline(src, since).stream()
                 .map(r -> Map.<String, Object>of(
                         "date", String.valueOf(r[0]),
@@ -172,7 +174,7 @@ public class SecurityMonitoringController {
 
         ev.setReviewStatus(status);
         ev.setReviewedBy(auditService.currentUsername());
-        ev.setReviewedAt(LocalDateTime.now());
+        ev.setReviewedAt(com.hospital.ivr.config.IstClock.now());
         ev.setReviewNotes(notes);
         SecurityEvent saved = eventRepository.save(ev);
 

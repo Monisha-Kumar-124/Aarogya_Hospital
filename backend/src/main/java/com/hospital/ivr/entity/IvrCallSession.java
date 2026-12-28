@@ -54,7 +54,7 @@ public class IvrCallSession {
     private String contextJson;
 
     @Column(name = "started_at", nullable = false)
-    private LocalDateTime startedAt = LocalDateTime.now();
+    private LocalDateTime startedAt = com.hospital.ivr.config.IstClock.now();
 
     @Column(name = "ended_at")
     private LocalDateTime endedAt;

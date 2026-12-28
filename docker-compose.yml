@@ -4,11 +4,12 @@ services:
     container_name: hospital-mysql
     restart: unless-stopped
     environment:
+      TZ: Asia/Kolkata
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-hospital_ivr}
       MYSQL_USER: ${MYSQL_USER:-hospital_app}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb-buffer-pool-size=256M
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb-buffer-pool-size=256M --default-time-zone=+05:30
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
@@ -85,6 +86,7 @@ services:
       mysql:
         condition: service_healthy
     environment:
+      TZ: Asia/Kolkata
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       MYSQL_DATABASE: ${MYSQL_DATABASE:-hospital_ivr}
@@ -120,6 +122,7 @@ services:
       backend:
         condition: service_healthy
     environment:
+      TZ: Asia/Kolkata
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       MYSQL_DATABASE: ${MYSQL_DATABASE:-hospital_ivr}
@@ -146,6 +149,7 @@ services:
       backend:
         condition: service_healthy
     environment:
+      TZ: Asia/Kolkata
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
       BACKEND_URL: http://backend:8080
       OLLAMA_BASE_URL: http://ollama:11434

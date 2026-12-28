@@ -132,21 +132,115 @@ class HospitalBackendTests {
                 "fullName", "Token Test Patient", "age", 35, "gender", "MALE", "mobileNumber", "+91-90000-00951"),
                 "test", "ADMIN", null);
 
-        var t1 = tokenService.bookToken(p.getId(), genDept.getCode(), null, LocalDate.now(), "IVR", "test", "SIM-T1", "test", "IVR");
-        assertTrue(t1.getTokenNumber().startsWith("OPD-"));
+        LocalDate testDay = LocalDate.of(2026, 12, 28);
+        var t1 = tokenService.bookToken(p.getId(), genDept.getCode(), null, testDay, "IVR", "test", "SIM-T1", "test", "IVR");
+        assertTrue(t1.getTokenNumber().matches("\\d+"), "Expected short numeric token, got " + t1.getTokenNumber());
         assertEquals("BOOKED", t1.getStatus());
 
         // Duplicate active booking in same dept on same day must fail with DuplicateBookingException
         assertThrows(DuplicateBookingException.class, () ->
-                tokenService.bookToken(p.getId(), genDept.getCode(), null, LocalDate.now(), "ADMIN", "dup", null, "test", "ADMIN"));
+                tokenService.bookToken(p.getId(), genDept.getCode(), null, testDay, "ADMIN", "dup", null, "test", "ADMIN"));
 
-        // Cancellation works and releases duplicate constraint
+        // Cancellation works (including short numeric lookup) and releases duplicate constraint
         var cancelled = tokenService.cancelToken(t1.getId(), "Patient rescheduled", "test", "ADMIN");
         assertEquals("CANCELLED", cancelled.getStatus());
 
-        // Rebooking after cancellation succeeds
-        var t2 = tokenService.bookToken(p.getId(), genDept.getCode(), null, LocalDate.now(), "ADMIN", "rebook", null, "test", "ADMIN");
-        assertNotEquals(t1.getTokenNumber(), t2.getTokenNumber());
+        // Rebooking after cancellation succeeds with next sequential number
+        var t2 = tokenService.bookToken(p.getId(), genDept.getCode(), null, testDay, "ADMIN", "rebook", null, "test", "ADMIN");
+        assertEquals(String.valueOf(Integer.parseInt(t1.getTokenNumber()) + 1), t2.getTokenNumber());
+    }
+
+    @Test
+    void dailyTokenResetAtIstMidnightAndConcurrencySafetyWork() throws Exception {
+        // Ensure second department exists for multi-department daily sequence verification
+        Department carDept = departmentRepository.findByCodeIgnoreCase("CAR").orElseGet(() -> {
+            Department d = new Department();
+            d.setCode("CAR");
+            d.setName("Cardiology");
+            d.setTamilName("இதய மருத்துவம்");
+            d.setLocation("First Floor - Block B");
+            d.setDailyCapacity(20);
+            d.setActive(true);
+            Department saved = departmentRepository.save(d);
+
+            Doctor doc = new Doctor();
+            doc.setEmployeeCode("DOC-CAR-01");
+            doc.setDepartment(saved);
+            doc.setFullName("Dr. Kavitha Subramanian");
+            doc.setAvailable(true);
+            doctorRepository.save(doc);
+            return saved;
+        });
+
+        LocalDate day1 = LocalDate.of(2027, 1, 10);
+        LocalDate day2 = day1.plusDays(1); // Next IST day -> must reset to 1
+        LocalDate day3 = day1.plusDays(2); // Concurrency stress day
+
+        Patient pA = patientService.registerPatient(Map.of("fullName", "Seq Patient A", "age", 30, "gender", "MALE", "mobileNumber", "+91-90000-00961"), "test", "ADMIN", null);
+        Patient pB = patientService.registerPatient(Map.of("fullName", "Seq Patient B", "age", 28, "gender", "FEMALE", "mobileNumber", "+91-90000-00962"), "test", "ADMIN", null);
+        Patient pC = patientService.registerPatient(Map.of("fullName", "Seq Patient C", "age", 40, "gender", "MALE", "mobileNumber", "+91-90000-00963"), "test", "ADMIN", null);
+
+        var d1t1 = tokenService.bookToken(pA.getId(), genDept.getCode(), null, day1, "IVR", "d1", null, "test", "IVR");
+        var d1t2 = tokenService.bookToken(pB.getId(), carDept.getCode(), null, day1, "ADMIN", "d1", null, "test", "ADMIN");
+        var d1t3 = tokenService.bookToken(pC.getId(), genDept.getCode(), null, day1, "IVR", "d1", null, "test", "IVR");
+        assertEquals("1", d1t1.getTokenNumber());
+        assertEquals("2", d1t2.getTokenNumber());
+        assertEquals("3", d1t3.getTokenNumber());
+
+        // Midnight IST rollover: next day resets cleanly back to 1, 2
+        var d2t1 = tokenService.bookToken(pA.getId(), genDept.getCode(), null, day2, "IVR", "d2", null, "test", "IVR");
+        var d2t2 = tokenService.bookToken(pB.getId(), carDept.getCode(), null, day2, "ADMIN", "d2", null, "test", "ADMIN");
+        assertEquals("1", d2t1.getTokenNumber());
+        assertEquals("2", d2t2.getTokenNumber());
+
+        // Verify 8 simultaneous bookings across 2 departments produce 1..8 with zero duplicates
+        java.util.List<Patient> batchPatients = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            batchPatients.add(patientService.registerPatient(Map.of(
+                    "fullName", "Conc Patient " + i,
+                    "age", 25 + i,
+                    "gender", i % 2 == 0 ? "MALE" : "FEMALE",
+                    "mobileNumber", "+91-90000-0097" + i
+            ), "test", "ADMIN", null));
+        }
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        java.util.concurrent.CountDownLatch startGate = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch doneGate = new java.util.concurrent.CountDownLatch(8);
+        java.util.Set<String> issued = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        java.util.List<Throwable> errors = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
+        for (int i = 0; i < 8; i++) {
+            final int idx = i;
+            final String dept = (idx % 2 == 0) ? genDept.getCode() : carDept.getCode();
+            pool.submit(() -> {
+                try {
+                    startGate.await();
+                    var tok = tokenService.bookToken(batchPatients.get(idx).getId(), dept, null, day3, "IVR", "conc", null, "test", "IVR");
+                    issued.add(tok.getTokenNumber());
+                } catch (Throwable ex) {
+                    errors.add(ex);
+                } finally {
+                    doneGate.countDown();
+                }
+            });
+        }
+        startGate.countDown();
+        assertTrue(doneGate.await(15, java.util.concurrent.TimeUnit.SECONDS), "Concurrent bookings timed out");
+        pool.shutdownNow();
+
+        assertTrue(errors.isEmpty(), "Unexpected concurrent errors: " + errors);
+        assertEquals(java.util.Set.of("1", "2", "3", "4", "5", "6", "7", "8"), issued);
+
+        // Verify API returns explicit +05:30 IST offset timestamps
+        String adminToken = loginAndGetToken("admin", "Admin@123");
+        MvcResult res = mockMvc.perform(get("/api/tokens")
+                        .param("bookingDate", day3.toString())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        String json = res.getResponse().getContentAsString();
+        assertTrue(json.contains("+05:30"), "Expected +05:30 IST offset in bookedAt JSON: " + json);
     }
 
     @Test

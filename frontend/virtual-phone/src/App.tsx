@@ -100,6 +100,22 @@ function resolveApiUrl(path: string): string {
   return `${dir}${rel}`;
 }
 
+function fmtIstTime(iso?: string | null): string {
+  if (!iso) return '—';
+  let normalized = String(iso).trim().replace(' ', 'T');
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(normalized)) {
+    normalized = `${normalized}+05:30`;
+  }
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${d.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  })} IST`;
+}
+
 export default function App() {
   const [info, setInfo] = useState<{ departments: any[]; demoProfiles: DemoProfile[]; telephony: { displayNumber: string } }>({
     departments: [],
@@ -643,7 +659,7 @@ export default function App() {
                   <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">
                     Confirmed OPD Token {tokenAnnounced ? '· Announced Aloud' : ''}
                   </div>
-                  <div className="font-mono text-2xl font-extrabold text-emerald-950 mt-0.5">{confirmedToken.tokenNumber}</div>
+                  <div id="confirmed-token-number" className="font-mono text-2xl font-extrabold text-emerald-950 mt-0.5">{confirmedToken.tokenNumber}</div>
                   <div className="text-sm text-emerald-900 mt-1">
                     {confirmedToken.departmentName} · {confirmedToken.doctorName}
                   </div>
@@ -808,7 +824,7 @@ export default function App() {
                         <span className="rounded bg-emerald-50 text-emerald-700 px-2 py-0.5 text-[10px] font-semibold">{s.status}</span>
                       </div>
                       <p className="text-sm text-slate-800 font-medium">{s.messageBody}</p>
-                      <div className="mt-1 text-[11px] text-slate-400">{new Date(s.sentAt).toLocaleTimeString()}</div>
+                      <div className="mt-1 text-[11px] text-slate-400">{fmtIstTime(s.sentAt)}</div>
                     </div>
                   ))
                 )}

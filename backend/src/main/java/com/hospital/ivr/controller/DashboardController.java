@@ -41,7 +41,7 @@ public class DashboardController {
         resp.put("queueStatus", analyticsService.executeTemplate("QUEUE_STATUS_BY_DEPARTMENT", 1, u, r, false).get("series"));
 
         List<Map<String, Object>> liveQueue = tokenRepository
-                .findByBookingDateAndStatusInOrderByQueuePositionAsc(LocalDate.now(), List.of("BOOKED", "CHECKED_IN", "IN_CONSULTATION"))
+                .findByBookingDateAndStatusInOrderByQueuePositionAsc(com.hospital.ivr.config.IstClock.today(), List.of("BOOKED", "CHECKED_IN", "IN_CONSULTATION"))
                 .stream().limit(15).map(t -> Map.<String, Object>of(
                         "id", t.getId(),
                         "tokenNumber", t.getTokenNumber(),
@@ -62,7 +62,7 @@ public class DashboardController {
                         "actor", a.getActorUsername(),
                         "entityId", a.getEntityId() != null ? a.getEntityId() : "",
                         "details", a.getDetails() != null ? a.getDetails() : "",
-                        "createdAt", a.getCreatedAt().toString()
+                        "createdAt", com.hospital.ivr.config.IstClock.formatIso(a.getCreatedAt())
                 )).toList();
         resp.put("recentActivity", recentActivity);
         return resp;

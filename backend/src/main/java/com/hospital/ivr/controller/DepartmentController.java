@@ -38,7 +38,7 @@ public class DepartmentController {
 
     @GetMapping("/departments")
     public List<Map<String, Object>> listDepartments() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = com.hospital.ivr.config.IstClock.today();
         return departmentRepository.findAll().stream().map(d -> {
             long booked = tokenRepository.countByBookingDateAndDepartmentIdAndStatusNot(today, d.getId(), "CANCELLED");
             List<Doctor> docs = doctorRepository.findByDepartmentId(d.getId());

@@ -8,7 +8,7 @@ import { clearSession, getUser } from '../lib/api';
 
 const NAV = [
   { to: '/', label: 'Hospital Overview', icon: Activity, roles: ['SUPER_ADMIN', 'HOSPITAL_ADMIN', 'RECEPTIONIST', 'SECURITY_AUDITOR'] },
-  { to: '/assistant', label: 'Operations Assistant', icon: Sparkles, roles: ['SUPER_ADMIN', 'HOSPITAL_ADMIN', 'RECEPTIONIST', 'SECURITY_AUDITOR'] },
+  { to: '/assistant', label: 'Operations Assistant', icon: Sparkles, featured: true, roles: ['SUPER_ADMIN', 'HOSPITAL_ADMIN', 'RECEPTIONIST', 'SECURITY_AUDITOR'] },
   { to: '/patients', label: 'Patients', icon: Users, roles: ['SUPER_ADMIN', 'HOSPITAL_ADMIN', 'RECEPTIONIST', 'SECURITY_AUDITOR'] },
   { to: '/tokens', label: 'OPD Tokens', icon: Ticket, roles: ['SUPER_ADMIN', 'HOSPITAL_ADMIN', 'RECEPTIONIST', 'SECURITY_AUDITOR'] },
   { to: '/departments', label: 'Departments & Doctors', icon: Building2, roles: ['SUPER_ADMIN', 'HOSPITAL_ADMIN', 'RECEPTIONIST', 'SECURITY_AUDITOR'] },
@@ -53,6 +53,7 @@ export const Layout: React.FC<{ children: React.ReactNode; liveConnected: boolea
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
+            const isFeatured = Boolean((item as any).featured);
             return (
               <NavLink
                 key={item.to}
@@ -62,12 +63,16 @@ export const Layout: React.FC<{ children: React.ReactNode; liveConnected: boolea
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                     isActive
-                      ? 'bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-700/15'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      ? isFeatured
+                        ? 'bg-teal-100/80 text-teal-900 ring-1 ring-inset ring-teal-700/25 font-semibold'
+                        : 'bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-700/15'
+                      : isFeatured
+                        ? 'bg-teal-50/60 text-teal-800 ring-1 ring-inset ring-teal-600/20 hover:bg-teal-50 hover:text-teal-900'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`
                 }
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <Icon className={`h-4 w-4 shrink-0 ${isFeatured ? 'text-teal-600' : ''}`} />
                 <span>{item.label}</span>
               </NavLink>
             );
@@ -108,6 +113,9 @@ export const Layout: React.FC<{ children: React.ReactNode; liveConnected: boolea
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <span className="hidden sm:inline-flex items-center rounded-md bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
+              IST (UTC+05:30)
+            </span>
             <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${liveConnected ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
               <span className={`h-2 w-2 rounded-full ${liveConnected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
               {liveConnected ? 'Live Updates' : 'Syncing'}

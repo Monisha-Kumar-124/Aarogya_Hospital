@@ -406,10 +406,15 @@ def _fast_path_rule_check(payload: dict[str, Any]) -> dict[str, Any] | None:
     # 6. Token cancellation — avoid hijacking "cancellation policy" questions!
     is_policy_q = bool(re.search(r"(policy|policies|rule|rules|guideline|document|documents|bring|should i|proof|refund|fee|fees|charge|wheelchair|parking|insurance|கொள்கை|ஆவணம்)", low))
     tok_match = re.search(r"(OPD-\d{8}-[A-Z]{3}-\d{3})", text, re.IGNORECASE)
-    if not is_policy_q and ("cancel" in low or "ரத்து" in text) and (tok_match or "token" in low or "appointment" in low):
-        slots = {"token_number": tok_match.group(1).upper()} if tok_match else {}
+    short_tok_match = re.search(r"(?:token\s*(?:number|no\.?)?\s*#?\s*|#)(\d{1,5})\b", text, re.IGNORECASE)
+    if not is_policy_q and ("cancel" in low or "ரத்து" in text) and (tok_match or short_tok_match or "token" in low or "appointment" in low):
+        extracted = (
+            tok_match.group(1).upper() if tok_match
+            else (short_tok_match.group(1) if short_tok_match else None)
+        )
+        slots = {"token_number": extracted} if extracted else {}
         if payload.get("booked_token_number") and not slots:
-            slots["token_number"] = payload["booked_token_number"]
+            slots["token_number"] = str(payload["booked_token_number"])
         return {"action": "CANCEL_TOKEN", "intent": "CANCEL_TOKEN", "language": lang, "next_stage": "RECEPTION_ASSIST", "slots": slots, "reply": "Processing cancellation..."}
 
     # 7. Mobile number identification (for private/missing caller ID)

@@ -193,3 +193,16 @@ def test_ivr_security_intelligence_classifier():
         ok_res = classify_ivr_security(ok_q, "en")
         assert ok_res["is_unauthorized"] is False, f"False positive on legitimate query: {ok_q} -> {ok_res}"
 
+
+def test_short_numeric_token_cancellation_parsing():
+    res = _fast_path_rule_check({
+        "user_text": "Cancel token 4",
+        "stage": "RECEPTION_ASSIST",
+        "language": "en",
+        "departments": [],
+        "doctors": [],
+        "patient_linked": True,
+    })
+    assert res is not None and res["action"] == "CANCEL_TOKEN"
+    assert res["slots"]["token_number"] == "4"
+

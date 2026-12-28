@@ -1,5 +1,6 @@
 package com.hospital.ivr.service;
 
+import com.hospital.ivr.config.IstClock;
 import com.hospital.ivr.entity.*;
 import com.hospital.ivr.exception.DuplicateBookingException;
 import com.hospital.ivr.exception.NotFoundException;
@@ -102,7 +103,7 @@ public class IvrService {
         session.setCurrentStage("RECEPTION_ASSIST");
         session.setCallStatus("ACTIVE");
         session.setVerified(linkedPatient != null);
-        session.setStartedAt(LocalDateTime.now());
+        session.setStartedAt(IstClock.now());
         IvrCallSession saved = sessionRepository.save(session);
 
         String greeting = buildGreeting(linkedPatient, abhaLinked, activeTokensToday, lang);
@@ -398,7 +399,7 @@ public class IvrService {
                 String tokNum = String.valueOf(slots.getOrDefault("token_number", session.getBookedTokenNumber() != null ? session.getBookedTokenNumber() : ""));
                 if (tokNum.isBlank()) {
                     reply = localized(nextLang,
-                            "Please share the OPD token number to cancel, for example OPD-20261223-GEN-001.",
+                            "Please share the OPD token number to cancel, for example token 3.",
                             "ரத்து செய்ய வேண்டிய ஓபிடி டோக்கன் எண்ணைக் கூறவும்.",
                             "Cancel panna vendiya OPD token number sollunga.");
                 } else {
@@ -427,8 +428,8 @@ public class IvrService {
                 if (opt.isPresent()) {
                     Department d = opt.get();
                     long waiting = tokenRepository.countByBookingDateAndDepartmentIdAndStatusIn(
-                            LocalDate.now(), d.getId(), ACTIVE_TOKEN_STATUSES);
-                    long booked = tokenRepository.countByBookingDateAndDepartmentIdAndStatusNot(LocalDate.now(), d.getId(), "CANCELLED");
+                            IstClock.today(), d.getId(), ACTIVE_TOKEN_STATUSES);
+                    long booked = tokenRepository.countByBookingDateAndDepartmentIdAndStatusNot(IstClock.today(), d.getId(), "CANCELLED");
                     long rem = Math.max(0, d.getDailyCapacity() - booked);
                     reply = localized(nextLang,
                             d.getName() + " has " + waiting + " patient(s) in queue and " + rem + " slot(s) left today. Shall I book a token?",
@@ -442,7 +443,7 @@ public class IvrService {
             }
             case "END_CALL" -> {
                 session.setCallStatus("COMPLETED");
-                session.setEndedAt(LocalDateTime.now());
+                session.setEndedAt(IstClock.now());
                 session.setDurationSeconds((int) Duration.between(session.getStartedAt(), session.getEndedAt()).toSeconds());
                 nextStage = "COMPLETED";
                 aiClientService.clearIvrContext(callSid);
@@ -470,7 +471,7 @@ public class IvrService {
         }
 
         session.setCurrentStage(nextStage);
-        session.setDurationSeconds((int) Math.max(1, Duration.between(session.getStartedAt(), LocalDateTime.now()).toSeconds()));
+        session.setDurationSeconds((int) Math.max(1, Duration.between(session.getStartedAt(), IstClock.now()).toSeconds()));
         sessionRepository.save(session);
         addTurn(session, "IVR", session.getSelectedLanguage(), nextStage, intent, reply);
         eventService.broadcast("IVR_CALL_UPDATED", sessionSummaryDto(session));
@@ -512,7 +513,7 @@ public class IvrService {
 
     private List<Map<String, Object>> getActiveTokensToday(Long patientId) {
         return tokenRepository.findByPatientIdAndBookingDateAndStatusInOrderByBookedAtDesc(
-                        patientId, LocalDate.now(), ACTIVE_TOKEN_STATUSES)
+                        patientId, IstClock.today(), ACTIVE_TOKEN_STATUSES)
                 .stream()
                 .map(t -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -532,7 +533,7 @@ public class IvrService {
                     session.getPatient().getId(),
                     deptCode,
                     null,
-                    LocalDate.now(),
+                    IstClock.today(),
                     "IVR",
                     "Booked via Hospital Helpline (" + lang + ")",
                     callSid,
@@ -584,7 +585,7 @@ public class IvrService {
                 .orElseThrow(() -> new NotFoundException("IVR session not found: " + callSid));
         if ("ACTIVE".equals(session.getCallStatus())) {
             session.setCallStatus("COMPLETED");
-            session.setEndedAt(LocalDateTime.now());
+            session.setEndedAt(IstClock.now());
             session.setDurationSeconds((int) Math.max(1, Duration.between(session.getStartedAt(), session.getEndedAt()).toSeconds()));
             session.setCurrentStage("COMPLETED");
             sessionRepository.save(session);
@@ -602,13 +603,13 @@ public class IvrService {
             m.put("status", s.getStatus());
             m.put("tokenNumber", s.getTokenNumber());
             m.put("messageBody", s.getMessageBody());
-            m.put("sentAt", s.getSentAt().toString());
+            m.put("sentAt", IstClock.formatIso(s.getSentAt()));
             return m;
         }).toList();
     }
 
     public List<Map<String, Object>> listLiveDepartments() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = IstClock.today();
         long now = System.currentTimeMillis();
         if (!cachedDepts.isEmpty() && today.equals(deptsCachedDate) && (now - deptsCachedAtMs) < DEPT_CACHE_TTL_MS) {
             return cachedDepts;
@@ -684,7 +685,7 @@ public class IvrService {
             m.put("stage", t.getStage());
             m.put("intent", t.getIntent());
             m.put("text", t.getMessageText());
-            m.put("createdAt", t.getCreatedAt().toString());
+            m.put("createdAt", IstClock.formatIso(t.getCreatedAt()));
             return m;
         }).toList());
         return dto;
@@ -704,8 +705,8 @@ public class IvrService {
         m.put("durationSeconds", s.getDurationSeconds());
         m.put("bookedTokenNumber", s.getBookedTokenNumber());
         m.put("errorDetail", s.getErrorDetail());
-        m.put("startedAt", s.getStartedAt().toString());
-        m.put("endedAt", s.getEndedAt() != null ? s.getEndedAt().toString() : null);
+        m.put("startedAt", IstClock.formatIso(s.getStartedAt()));
+        m.put("endedAt", IstClock.formatIso(s.getEndedAt()));
         return m;
     }
 
@@ -719,7 +720,7 @@ public class IvrService {
         turn.setStage(stage);
         turn.setIntent(intent);
         turn.setMessageText(text);
-        turn.setCreatedAt(LocalDateTime.now());
+        turn.setCreatedAt(IstClock.now());
         turnRepository.save(turn);
     }
 

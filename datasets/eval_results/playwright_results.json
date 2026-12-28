@@ -1,12 +1,17 @@
 {
-  "total": 22,
-  "passed": 22,
+  "total": 23,
+  "passed": 23,
   "failed": 0,
   "results": [
     {
       "test": "Admin Login & 4 Overview Charts",
       "passed": true,
       "detail": "recharts_svgs=12"
+    },
+    {
+      "test": "Assistant Nav Highlighted & Header IST Badge",
+      "passed": true,
+      "detail": "cls_ok=True, ist_header=True"
     },
     {
       "test": "Admin Module: Patients",
@@ -84,9 +89,9 @@
       "detail": "Listed live doctors"
     },
     {
-      "test": "Helpline Direct Booking (No OTP) + Replay Announcement",
+      "test": "Helpline Direct Booking (No OTP) + Short Numeric Token",
       "passed": true,
-      "detail": "token=OPD-20261225-CAR-005, replayBtn=True"
+      "detail": "token=4, replayBtn=True"
     },
     {
       "test": "Helpline Refuses Unauthorized DB Count Query",
@@ -94,14 +99,14 @@
       "detail": "refused_ok=True"
     },
     {
-      "test": "Cross-App Sync: Token in Admin UI",
+      "test": "Cross-App Sync: Short Token & IST Time in Admin UI",
       "passed": true,
-      "detail": "found=OPD-20261225-CAR-005"
+      "detail": "found=4, has_ist=True"
     },
     {
       "test": "IVR Security Alerts UI + Mark Reviewed Persists",
       "passed": true,
-      "detail": "modal_ok=True, row_has_reviewed=True"
+      "detail": "modal_ok=True, row_has_reviewed=True, has_ist=True"
     },
     {
       "test": "Zero App Browser Console Errors",

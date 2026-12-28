@@ -46,7 +46,7 @@ public class TokenController {
         Long doctorId = req.get("doctorId") != null && !String.valueOf(req.get("doctorId")).isBlank()
                 ? Long.valueOf(String.valueOf(req.get("doctorId"))) : null;
         LocalDate date = req.get("bookingDate") != null && !String.valueOf(req.get("bookingDate")).isBlank()
-                ? LocalDate.parse(String.valueOf(req.get("bookingDate"))) : LocalDate.now();
+                ? LocalDate.parse(String.valueOf(req.get("bookingDate"))) : com.hospital.ivr.config.IstClock.today();
         String notes = req.get("notes") != null ? String.valueOf(req.get("notes")) : null;
         OpdToken saved = tokenService.bookToken(patientId, deptCode, doctorId, date, "ADMIN", notes, null,
                 auditService.currentUsername(), auditService.currentRole());

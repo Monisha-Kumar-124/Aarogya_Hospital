@@ -1,5 +1,6 @@
 package com.hospital.ivr.service;
 
+import com.hospital.ivr.config.IstClock;
 import com.hospital.ivr.entity.AuditLog;
 import com.hospital.ivr.entity.SecurityEvent;
 import com.hospital.ivr.repository.AuditLogRepository;
@@ -8,7 +9,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -43,7 +43,7 @@ public class AuditService {
         entry.setEntityType(entityType);
         entry.setEntityId(entityId);
         entry.setDetails(details);
-        entry.setCreatedAt(LocalDateTime.now());
+        entry.setCreatedAt(IstClock.now());
         auditLogRepository.save(entry);
     }
 
@@ -60,7 +60,7 @@ public class AuditService {
         ev.setReviewStatus("OPEN");
         ev.setSummary(summary);
         ev.setDetails(details);
-        ev.setCreatedAt(LocalDateTime.now());
+        ev.setCreatedAt(IstClock.now());
         SecurityEvent saved = securityEventRepository.save(ev);
         eventService.broadcast("SECURITY_EVENT", Map.of(
                 "id", saved.getId(),
@@ -99,7 +99,7 @@ public class AuditService {
                 : 0L;
         long callerPrior = !"Private Caller".equals(maskedCaller)
                 ? securityEventRepository.countBySourceComponentAndCallerIdentifierAndCreatedAtAfter(
-                        IVR_SECURITY_SOURCE, maskedCaller, LocalDateTime.now().minusHours(24))
+                        IVR_SECURITY_SOURCE, maskedCaller, IstClock.now().minusHours(24))
                 : 0L;
 
         int repeatCount = (int) Math.max(sessionPrior, callerPrior) + 1;
@@ -150,7 +150,7 @@ public class AuditService {
         ev.setReviewStatus("OPEN");
         ev.setSummary(summary);
         ev.setDetails("session=" + callSessionId + " | repeat=" + repeatCount + " | riskScore=" + riskScore + " | flagged=" + callerFlagged);
-        ev.setCreatedAt(LocalDateTime.now());
+        ev.setCreatedAt(IstClock.now());
 
         SecurityEvent saved = securityEventRepository.save(ev);
         eventService.broadcast("SECURITY_EVENT", Map.of(

@@ -80,6 +80,7 @@ export const IvrPage: React.FC<{ refreshTick: number }> = ({ refreshTick }) => {
                 <th className="th-cell">Call SID</th>
                 <th className="th-cell">Caller</th>
                 <th className="th-cell">Language</th>
+                <th className="th-cell">Started (IST)</th>
                 <th className="th-cell">Stage</th>
                 <th className="th-cell">Duration</th>
                 <th className="th-cell">Booked Token</th>
@@ -93,6 +94,7 @@ export const IvrPage: React.FC<{ refreshTick: number }> = ({ refreshTick }) => {
                   <td className="td-cell font-mono text-xs font-semibold text-teal-800">{s.callSid}</td>
                   <td className="td-cell font-mono text-xs">{s.callerMobile}</td>
                   <td className="td-cell"><StatusBadge value={s.selectedLanguage} /></td>
+                  <td className="td-cell text-xs whitespace-nowrap text-slate-500">{fmtDateTime(s.startedAt)}</td>
                   <td className="td-cell text-xs">{s.currentStage.replace(/_/g, ' ')}</td>
                   <td className="td-cell text-xs">{s.durationSeconds}s</td>
                   <td className="td-cell font-mono text-xs text-emerald-700">{s.bookedTokenNumber || '—'}</td>
@@ -133,7 +135,7 @@ export const IvrPage: React.FC<{ refreshTick: number }> = ({ refreshTick }) => {
                 <div key={t.turnIndex} className={`flex ${t.speaker === 'PATIENT' ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[82%] rounded-xl px-3.5 py-2.5 text-sm shadow-sm ${t.speaker === 'PATIENT' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-800'}`}>
                     <div className={`text-[10px] font-semibold uppercase mb-0.5 ${t.speaker === 'PATIENT' ? 'text-teal-200' : 'text-slate-400'}`}>
-                      {t.speaker} · {t.stage} · {t.intent || '—'}
+                      {t.speaker} · {t.stage} · {t.intent || '—'} · {fmtDateTime(t.createdAt)}
                     </div>
                     <div>{t.text}</div>
                   </div>

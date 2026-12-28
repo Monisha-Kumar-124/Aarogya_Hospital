@@ -136,9 +136,40 @@ export function subscribeEvents(
   };
 }
 
+const IST_TZ = 'Asia/Kolkata';
+
+export function parseIstDate(iso?: string | null): Date | null {
+  if (!iso) return null;
+  let normalized = String(iso).trim().replace(' ', 'T');
+  // If backend/SQL returned a naive datetime without offset, treat it as IST (+05:30)
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(normalized)) {
+    normalized = `${normalized}+05:30`;
+  }
+  const d = new Date(normalized);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 export function fmtDateTime(iso?: string | null) {
   if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+  const d = parseIstDate(iso);
+  if (!d) return iso;
+  const formatted = d.toLocaleString('en-IN', {
+    timeZone: IST_TZ,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${formatted} IST`;
+}
+
+export function todayIstDate(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: IST_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 }

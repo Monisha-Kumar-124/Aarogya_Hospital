@@ -59,7 +59,7 @@ public class Patient {
     private String edgeCaseTag;
 
     @Column(name = "registered_at", nullable = false)
-    private LocalDateTime registeredAt = LocalDateTime.now();
+    private LocalDateTime registeredAt = com.hospital.ivr.config.IstClock.now();
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

@@ -65,7 +65,7 @@ public class InternalApiController {
         log.setRetrievalStatus(String.valueOf(req.getOrDefault("retrievalStatus", "OK")));
         log.setSecurityFlagged(Boolean.parseBoolean(String.valueOf(req.getOrDefault("securityFlagged", false))));
         log.setLatencyMs(Integer.parseInt(String.valueOf(req.getOrDefault("latencyMs", 0))));
-        log.setCreatedAt(LocalDateTime.now());
+        log.setCreatedAt(com.hospital.ivr.config.IstClock.now());
         RagAuditLog saved = ragAuditLogRepository.save(log);
         return Map.of("id", saved.getId(), "status", "logged");
     }

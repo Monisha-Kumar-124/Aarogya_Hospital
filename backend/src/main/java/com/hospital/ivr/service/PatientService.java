@@ -167,7 +167,7 @@ public class PatientService {
         p.setBloodGroup(req.get("bloodGroup") != null ? String.valueOf(req.get("bloodGroup")) : null);
         p.setAddress(req.get("address") != null ? String.valueOf(req.get("address")) : null);
         p.setEdgeCaseTag(edgeTag);
-        p.setRegisteredAt(LocalDateTime.now());
+        p.setRegisteredAt(com.hospital.ivr.config.IstClock.now());
 
         Patient saved = patientRepository.save(p);
         auditService.logActionAs(actor, role, "PATIENT_REGISTERED", "PATIENT", saved.getPatientCode(),
@@ -202,7 +202,7 @@ public class PatientService {
         m.put("bloodGroup", p.getBloodGroup());
         m.put("address", unmasked ? p.getAddress() : (p.getCity() != null ? p.getCity() : ""));
         m.put("edgeCaseTag", p.getEdgeCaseTag());
-        m.put("registeredAt", p.getRegisteredAt().toString());
+        m.put("registeredAt", com.hospital.ivr.config.IstClock.formatIso(p.getRegisteredAt()));
         return m;
     }
 

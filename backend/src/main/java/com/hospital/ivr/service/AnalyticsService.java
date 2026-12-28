@@ -1,6 +1,7 @@
 package com.hospital.ivr.service;
 
 import com.hospital.ivr.entity.Department;
+import com.hospital.ivr.config.IstClock;
 import com.hospital.ivr.repository.*;
 import org.springframework.stereotype.Service;
 
@@ -68,7 +69,7 @@ public class AnalyticsService {
             throw new IllegalArgumentException("Analytics template not in allow-list: " + key);
         }
         int days = (daysParam != null && daysParam >= 1 && daysParam <= 180) ? daysParam : 30;
-        LocalDate today = LocalDate.now();
+        LocalDate today = IstClock.today();
         LocalDate start = today.minusDays(days - 1L);
 
         Map<String, Object> result = new LinkedHashMap<>();

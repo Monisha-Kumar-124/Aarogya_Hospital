@@ -1,17 +1,20 @@
 package com.hospital.ivr.entity;
 
+import com.hospital.ivr.config.IstClock;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "opd_tokens")
+@Table(name = "opd_tokens", uniqueConstraints = {
+        @UniqueConstraint(name = "uq_opd_tokens_date_number", columnNames = {"booking_date", "token_number"})
+})
 public class OpdToken {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "token_number", nullable = false, unique = true, length = 40)
+    @Column(name = "token_number", nullable = false, length = 40)
     private String tokenNumber;
 
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
@@ -49,13 +52,13 @@ public class OpdToken {
     private String notes;
 
     @Column(name = "booked_at", nullable = false)
-    private LocalDateTime bookedAt = LocalDateTime.now();
+    private LocalDateTime bookedAt = IstClock.now();
 
     @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt = LocalDateTime.now();
+    private LocalDateTime updatedAt = IstClock.now();
 
     @PreUpdate
-    public void preUpdate() { this.updatedAt = LocalDateTime.now(); }
+    public void preUpdate() { this.updatedAt = IstClock.now(); }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

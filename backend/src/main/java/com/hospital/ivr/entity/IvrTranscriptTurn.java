@@ -33,7 +33,7 @@ public class IvrTranscriptTurn {
     private String messageText;
 
     @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt = com.hospital.ivr.config.IstClock.now();
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

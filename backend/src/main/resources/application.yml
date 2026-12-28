@@ -5,12 +5,14 @@ spring:
   application:
     name: hospital-ivr-backend
   datasource:
-    url: jdbc:mysql://${MYSQL_HOST:mysql}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:hospital_ivr}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+    url: jdbc:mysql://${MYSQL_HOST:mysql}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:hospital_ivr}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata&characterEncoding=UTF-8
     username: ${MYSQL_USER:hospital_app}
     password: ${MYSQL_PASSWORD:dev_app_change_me_2026}
     hikari:
       maximum-pool-size: 12
       minimum-idle: 2
+  jackson:
+    time-zone: Asia/Kolkata
   jpa:
     hibernate:
       ddl-auto: validate
@@ -19,6 +21,8 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
         format_sql: false
+        jdbc:
+          time_zone: Asia/Kolkata
   flyway:
     enabled: true
     locations: classpath:db/migration

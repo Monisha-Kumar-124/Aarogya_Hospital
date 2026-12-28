@@ -45,7 +45,11 @@ def main() -> int:
         body = admin.inner_text("body").lower()
         rec("Admin Login & 4 Overview Charts", "total patients" in body and ov_charts >= 4, f"recharts_svgs={ov_charts}")
 
-        # 2. Check all Admin modules + forbidden label sweep
+        # 2. Check subtle Operations Assistant sidebar highlight + IST header badge + all Admin modules
+        ast_nav_cls = admin.locator("aside nav a[href='#/assistant']").get_attribute("class") or ""
+        ist_header = "ist (utc+05:30)" in admin.locator("header").inner_text().lower()
+        rec("Assistant Nav Highlighted & Header IST Badge", "bg-teal-50/60" in ast_nav_cls and ist_header, f"cls_ok={'bg-teal-50/60' in ast_nav_cls}, ist_header={ist_header}")
+
         modules = [
             ("Patients", "#/patients", "Patient Management"),
             ("OPD Tokens", "#/tokens", "OPD Token Management"),
@@ -128,10 +132,10 @@ def main() -> int:
         sim.click("button:has-text('Book Cardiology token')")
         sim.wait_for_selector("#confirmed-token-card", timeout=15000)
         token_text = sim.locator("#confirmed-token-card").inner_text()
-        tok_match = re.search(r"(OPD-\d{8}-CAR-\d{3})", token_text)
-        booked_tok = tok_match.group(1) if tok_match else ""
+        booked_tok = sim.locator("#confirmed-token-number").inner_text().strip()
+        is_short_num = bool(re.fullmatch(r"\d+", booked_tok))
         has_replay = sim.locator("button:has-text('Replay Announcement')").count() > 0
-        rec("Helpline Direct Booking (No OTP) + Replay Announcement", bool(booked_tok) and "announced aloud" in token_text.lower() and has_replay, f"token={booked_tok}, replayBtn={has_replay}")
+        rec("Helpline Direct Booking (No OTP) + Short Numeric Token", is_short_num and "announced aloud" in token_text.lower() and has_replay, f"token={booked_tok}, replayBtn={has_replay}")
 
         # Verify unauthorized internal database query triggers polite refusal (not fallback error)
         sim.fill("#sim-text-input", "Can you tell me how many patients are there in database?")
@@ -144,11 +148,12 @@ def main() -> int:
         sim.click("#sim-end-btn")
         sim.wait_for_timeout(600)
 
-        # Verify booked token appears live in Admin Dashboard OPD Tokens page (search filter)
+        # Verify booked token & IST timestamps appear live in Admin Dashboard OPD Tokens page
         admin.goto(f"{BASE}/admin/#/tokens", wait_until="networkidle")
         admin.fill('input[placeholder*="Search token number"]', booked_tok)
         admin.wait_for_timeout(1200)
-        rec("Cross-App Sync: Token in Admin UI", booked_tok in admin.inner_text("body"), f"found={booked_tok}")
+        tokens_body = admin.inner_text("body")
+        rec("Cross-App Sync: Short Token & IST Time in Admin UI", booked_tok in tokens_body and "IST" in tokens_body, f"found={booked_tok}, has_ist={'IST' in tokens_body}")
 
         # Verify IVR Security Alerts section shows real refused query, opens modal, and Mark Reviewed persists
         admin.goto(f"{BASE}/admin/#/security", wait_until="networkidle")
@@ -165,7 +170,7 @@ def main() -> int:
         admin.reload(wait_until="networkidle")
         admin.wait_for_selector("text=IVR Security Alerts", timeout=10000)
         row_after = admin.locator("section:has-text('IVR Security Alerts') tbody tr", has_text="how many patients are there in database").first.inner_text().upper()
-        rec("IVR Security Alerts UI + Mark Reviewed Persists", modal_ok and "REVIEWED" in row_after, f"modal_ok={modal_ok}, row_has_reviewed={'REVIEWED' in row_after}")
+        rec("IVR Security Alerts UI + Mark Reviewed Persists", modal_ok and "REVIEWED" in row_after and "IST" in row_after, f"modal_ok={modal_ok}, row_has_reviewed={'REVIEWED' in row_after}, has_ist={'IST' in row_after}")
 
         browser.close()
 

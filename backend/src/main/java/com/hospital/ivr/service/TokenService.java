@@ -1,5 +1,6 @@
 package com.hospital.ivr.service;
 
+import com.hospital.ivr.config.IstClock;
 import com.hospital.ivr.entity.*;
 import com.hospital.ivr.exception.DuplicateBookingException;
 import com.hospital.ivr.exception.NotFoundException;
@@ -10,21 +11,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @Service
 public class TokenService {
 
     private static final List<String> ACTIVE_STATUSES = List.of("BOOKED", "CHECKED_IN", "IN_CONSULTATION");
-    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private final OpdTokenRepository tokenRepository;
     private final DepartmentRepository departmentRepository;
     private final DoctorRepository doctorRepository;
     private final PatientRepository patientRepository;
     private final OpdSessionRepository sessionRepository;
+    private final DailyTokenSequenceRepository dailyTokenSequenceRepository;
+    private final DailyTokenSequenceService dailyTokenSequenceService;
     private final SmsService smsService;
     private final AuditService auditService;
     private final RealtimeEventService eventService;
@@ -34,6 +34,8 @@ public class TokenService {
                         DoctorRepository doctorRepository,
                         PatientRepository patientRepository,
                         OpdSessionRepository sessionRepository,
+                        DailyTokenSequenceRepository dailyTokenSequenceRepository,
+                        DailyTokenSequenceService dailyTokenSequenceService,
                         SmsService smsService,
                         AuditService auditService,
                         RealtimeEventService eventService) {
@@ -42,6 +44,8 @@ public class TokenService {
         this.doctorRepository = doctorRepository;
         this.patientRepository = patientRepository;
         this.sessionRepository = sessionRepository;
+        this.dailyTokenSequenceRepository = dailyTokenSequenceRepository;
+        this.dailyTokenSequenceService = dailyTokenSequenceService;
         this.smsService = smsService;
         this.auditService = auditService;
         this.eventService = eventService;
@@ -54,14 +58,19 @@ public class TokenService {
     @Transactional
     public OpdToken bookToken(Long patientId, String departmentCode, Long doctorId, LocalDate bookingDate,
                               String source, String notes, String callSid, String actor, String role) {
-        LocalDate targetDate = bookingDate != null ? bookingDate : LocalDate.now();
+        LocalDate targetDate = bookingDate != null ? bookingDate : IstClock.today();
         Patient patient = patientRepository.findById(patientId)
                 .orElseThrow(() -> new NotFoundException("Patient not found: " + patientId));
 
         Department deptRef = departmentRepository.findByCodeIgnoreCase(departmentCode)
                 .orElseThrow(() -> new NotFoundException("Department not found: " + departmentCode));
 
-        // Pessimistic write lock on department row ensures concurrency-safe queue numbering & capacity checks
+        // Lock 1: Daily IST sequence row (ensures unique 1, 2, 3... across all departments simultaneously)
+        dailyTokenSequenceService.ensureDateRowExists(targetDate);
+        DailyTokenSequence seq = dailyTokenSequenceRepository.findByBookingDateForUpdate(targetDate)
+                .orElseThrow(() -> new IllegalStateException("Failed to lock daily token sequence for " + targetDate));
+
+        // Lock 2: Department row (consistent lock ordering avoids deadlocks while checking capacity & queue)
         Department dept = departmentRepository.findByIdForUpdate(deptRef.getId())
                 .orElseThrow(() -> new NotFoundException("Department not found: " + departmentCode));
 
@@ -104,12 +113,16 @@ public class TokenService {
 
         OpdSession session = sessionRepository.findByDoctorIdAndActiveTrue(doctor.getId()).stream().findFirst().orElse(null);
 
-        int nextSeq = tokenRepository.findMaxQueuePosition(targetDate, dept.getId()) + 1;
-        String tokenNumber = String.format("OPD-%s-%s-%03d", targetDate.format(DATE_FMT), dept.getCode(), nextSeq);
-        while (tokenRepository.findByTokenNumber(tokenNumber).isPresent()) {
-            nextSeq++;
-            tokenNumber = String.format("OPD-%s-%s-%03d", targetDate.format(DATE_FMT), dept.getCode(), nextSeq);
+        int queuePosition = tokenRepository.findMaxQueuePosition(targetDate, dept.getId()) + 1;
+        int nextTokenNum = seq.getLastNumber() + 1;
+        String tokenNumber = String.valueOf(nextTokenNum);
+        while (tokenRepository.existsByBookingDateAndTokenNumber(targetDate, tokenNumber)) {
+            nextTokenNum++;
+            tokenNumber = String.valueOf(nextTokenNum);
         }
+        seq.setLastNumber(nextTokenNum);
+        seq.setUpdatedAt(IstClock.now());
+        dailyTokenSequenceRepository.save(seq);
 
         OpdToken token = new OpdToken();
         token.setTokenNumber(tokenNumber);
@@ -118,17 +131,17 @@ public class TokenService {
         token.setDoctor(doctor);
         token.setSession(session);
         token.setBookingDate(targetDate);
-        token.setQueuePosition(nextSeq);
+        token.setQueuePosition(queuePosition);
         token.setStatus("BOOKED");
         token.setBookingSource(source != null ? source : "ADMIN");
         token.setNotes(notes);
-        token.setBookedAt(LocalDateTime.now());
-        token.setUpdatedAt(LocalDateTime.now());
+        token.setBookedAt(IstClock.now());
+        token.setUpdatedAt(IstClock.now());
 
         OpdToken saved = tokenRepository.save(token);
         smsService.sendTokenConfirmation(saved, callSid);
         auditService.logActionAs(actor, role, "TOKEN_BOOKED", "OPD_TOKEN", saved.getTokenNumber(),
-                "Booked " + saved.getTokenNumber() + " for " + patient.getPatientCode() + " in " + dept.getCode() + " via " + saved.getBookingSource());
+                "Booked token #" + saved.getTokenNumber() + " for " + patient.getPatientCode() + " in " + dept.getCode() + " via " + saved.getBookingSource());
         eventService.broadcast("TOKEN_BOOKED", toDto(saved));
         return saved;
     }
@@ -142,7 +155,13 @@ public class TokenService {
 
     @Transactional
     public OpdToken cancelByTokenNumber(String tokenNumber, Long ownerPatientId, String reason, String actor, String role) {
-        OpdToken token = tokenRepository.findByTokenNumber(tokenNumber.trim().toUpperCase())
+        String cleaned = tokenNumber == null ? "" : tokenNumber.trim()
+                .replaceFirst("(?i)^token\\s*(?:number|no\\.?)?\\s*#?\\s*", "")
+                .replaceFirst("^#+", "")
+                .trim()
+                .toUpperCase();
+        OpdToken token = tokenRepository.findByBookingDateAndTokenNumber(IstClock.today(), cleaned)
+                .or(() -> tokenRepository.findFirstByTokenNumberOrderByBookedAtDesc(cleaned))
                 .orElseThrow(() -> new NotFoundException("Token not found: " + tokenNumber));
         if (ownerPatientId != null && !token.getPatient().getId().equals(ownerPatientId)) {
             auditService.recordSecurityEvent("CROSS_USER_ACCESS", "HIGH", actor, role, "TOKEN_SERVICE", true,
@@ -201,7 +220,7 @@ public class TokenService {
         m.put("bookingSource", t.getBookingSource());
         m.put("cancellationReason", t.getCancellationReason());
         m.put("notes", t.getNotes());
-        m.put("bookedAt", t.getBookedAt().toString());
+        m.put("bookedAt", IstClock.formatIso(t.getBookedAt()));
         return m;
     }
 }

@@ -73,6 +73,10 @@ def reset_demo_data(cur) -> None:
         "patients",
     ]:
         cur.execute(f"TRUNCATE TABLE {tbl}")
+    try:
+        cur.execute("TRUNCATE TABLE daily_token_sequences")
+    except Exception:
+        pass
     cur.execute("SET FOREIGN_KEY_CHECKS = 1")
 
 
@@ -142,9 +146,10 @@ def seed(reset: bool = False) -> None:
             sess_id_map = {r["session_code"]: r["id"] for r in cur.fetchall()}
 
             from datetime import date, datetime, timedelta
+            from zoneinfo import ZoneInfo
 
             anchor = date(2026, 12, 22)
-            day_shift = (date.today() - anchor).days
+            day_shift = (datetime.now(ZoneInfo("Asia/Kolkata")).date() - anchor).days
             anchor_compact = anchor.strftime("%Y%m%d")
 
             def shift_date_str(s: str | None) -> str | None:

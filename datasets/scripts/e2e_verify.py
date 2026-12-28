@@ -93,7 +93,7 @@ def main() -> int:
     tok_audio = q4.get("audio") or {}
     check(
         "IVR Book Token WITHOUT OTP + Spoken Announcement",
-        bool(booked_token) and str(booked_token).startswith("OPD-") and q4.get("tokenAnnouncedAloud") is True and booked_token in q4.get("reply", "") and bool(tok_audio.get("audioBase64")),
+        bool(booked_token) and str(booked_token).isdigit() and int(booked_token) >= 1 and q4.get("tokenAnnouncedAloud") is True and str(booked_token) in q4.get("reply", "") and bool(tok_audio.get("audioBase64")),
         f"token={booked_token}, announcedAloud={q4.get('tokenAnnouncedAloud')}, engine={tok_audio.get('engine')}, {ms_q4} ms",
     )
 

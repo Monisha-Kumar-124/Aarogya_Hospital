@@ -13,6 +13,9 @@ import java.util.Optional;
 
 public interface OpdTokenRepository extends JpaRepository<OpdToken, Long> {
     Optional<OpdToken> findByTokenNumber(String tokenNumber);
+    boolean existsByBookingDateAndTokenNumber(LocalDate bookingDate, String tokenNumber);
+    Optional<OpdToken> findByBookingDateAndTokenNumber(LocalDate bookingDate, String tokenNumber);
+    Optional<OpdToken> findFirstByTokenNumberOrderByBookedAtDesc(String tokenNumber);
     List<OpdToken> findByPatientIdOrderByBookedAtDesc(Long patientId);
     List<OpdToken> findByBookingDateAndStatusInOrderByQueuePositionAsc(LocalDate date, Collection<String> statuses);
 

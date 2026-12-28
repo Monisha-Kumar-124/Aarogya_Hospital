@@ -45,7 +45,7 @@ public class SmsController {
                     ? "Aarogya Hospital OTP: ****** (masked in monitoring log)"
                     : s.getMessageBody();
             m.put("messageBody", body);
-            m.put("sentAt", s.getSentAt().toString());
+            m.put("sentAt", com.hospital.ivr.config.IstClock.formatIso(s.getSentAt()));
             return m;
         });
     }
