@@ -1,8 +1,8 @@
-"""Multilingual natural female Text-to-Speech service with +8% natural speaking pace.
+"""Multilingual natural female Text-to-Speech service with +10% natural speaking pace.
 
 Tier 1: Microsoft Edge Neural TTS (en-IN-NeerjaNeural / ta-IN-PallaviNeural) with 2.5s timeout & circuit breaker.
-Tier 2: gTTS Indian English & Tamil female voice (co.in) with pitch-preserving ffmpeg atempo=1.08.
-Tier 3: Offline espeak-ng female variant (en+f3 / ta+f3, -s 164) compressed to 32 kbps MP3 via ffmpeg.
+Tier 2: gTTS Indian English & Tamil female voice (co.in) with pitch-preserving ffmpeg atempo=1.10.
+Tier 3: Offline espeak-ng female variant (en+f3 / ta+f3, -s 165) compressed to 32 kbps MP3 via ffmpeg.
 
 Includes LRU caching (512 entries), startup pre-warming, and clear spoken formatting for OPD token numbers.
 """
@@ -78,7 +78,7 @@ def _cache_set(key: tuple[str, str, str], val: dict[str, Any]) -> None:
 
 
 def _apply_atempo(mp3_bytes: bytes, tempo: float) -> bytes:
-    """Applies pitch-preserving tempo adjustment (e.g. 1.08x) to MP3 bytes via ffmpeg."""
+    """Applies pitch-preserving tempo adjustment (e.g. 1.10x) to MP3 bytes via ffmpeg."""
     clamped = max(0.95, min(1.25, float(tempo)))
     if abs(clamped - 1.0) < 0.01:
         return mp3_bytes
@@ -175,8 +175,8 @@ async def synthesize_speech(text: str, language: str = "en") -> dict[str, Any]:
         return {"available": False, "error": "Empty text"}
 
     lang_norm = language if language in ("en", "ta", "en-ta") else "en"
-    rate = settings.tts_speech_rate or "+8%"
-    tempo = float(settings.tts_tempo_factor or 1.08)
+    rate = settings.tts_speech_rate or "+10%"
+    tempo = float(settings.tts_tempo_factor or 1.10)
     espeak_wpm = int(round(150 * max(0.95, min(1.25, tempo))))
 
     spoken_text = format_for_speech(clean_text, lang_norm)
@@ -187,7 +187,7 @@ async def synthesize_speech(text: str, language: str = "en") -> dict[str, Any]:
 
     voice = settings.tts_ta_voice if lang_norm == "ta" else settings.tts_en_voice
 
-    # Tier 1: Microsoft Edge Neural TTS (female Indian voices, +8% natural rate) with circuit breaker
+    # Tier 1: Microsoft Edge Neural TTS (female Indian voices, +10% natural rate) with circuit breaker
     now = time.monotonic()
     if now >= _EDGE_DISABLED_UNTIL:
         try:

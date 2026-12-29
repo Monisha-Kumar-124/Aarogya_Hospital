@@ -7,9 +7,9 @@ set -euo pipefail
 # Use this script to pre-warm or refresh weights manually inside Docker volumes.
 # ==============================================================================
 
-OLLAMA_MODEL="${OLLAMA_MODEL:-qwen3:4b}"
+OLLAMA_MODEL="${OLLAMA_MODEL:-qwen3:1.7b}"
 EMBEDDING_MODEL="${EMBEDDING_MODEL:-intfloat/multilingual-e5-base}"
-WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}"
+WHISPER_MODEL="${WHISPER_MODEL:-small}"
 
 echo "1) Pulling Ollama LLM model: ${OLLAMA_MODEL}"
 docker compose exec -T ollama ollama pull "${OLLAMA_MODEL}"

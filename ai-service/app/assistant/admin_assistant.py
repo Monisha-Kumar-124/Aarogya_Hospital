@@ -9,20 +9,45 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
+import time
 from typing import Any
 
 from app import backend_client
+from app.config import settings
 from app.llm.ollama_client import chat_completion
+from app.rag.ingestion import get_kb_version
 from app.rag.retriever import retrieve_secure
 from app.security.output_filter import filter_output
 from app.security.prompt_guard import scan_user_query
-from app.security.rbac import check_cross_user_leakage, check_role_topic_violation
+from app.security.rbac import allowed_levels_for_role, check_cross_user_leakage, check_role_topic_violation
 
 logger = logging.getLogger(__name__)
 
 _HISTORIES: dict[str, list[dict[str, str]]] = {}
+_ADMIN_POLICY_CACHE: dict[tuple[str, tuple[str, ...], str, int], tuple[float, dict[str, Any]]] = {}
+_ADMIN_POLICY_CACHE_TTL_S = 120.0
+_ADMIN_POLICY_CACHE_MAX = 128
+
+
+def _admin_cache_get(key: tuple[str, tuple[str, ...], str, int]) -> dict[str, Any] | None:
+    entry = _ADMIN_POLICY_CACHE.get(key)
+    if not entry:
+        return None
+    ts, val = entry
+    if (time.monotonic() - ts) > _ADMIN_POLICY_CACHE_TTL_S:
+        _ADMIN_POLICY_CACHE.pop(key, None)
+        return None
+    return val
+
+
+def _admin_cache_put(key: tuple[str, tuple[str, ...], str, int], val: dict[str, Any]) -> None:
+    if len(_ADMIN_POLICY_CACHE) >= _ADMIN_POLICY_CACHE_MAX:
+        oldest = min(_ADMIN_POLICY_CACHE.items(), key=lambda kv: kv[1][0])[0]
+        _ADMIN_POLICY_CACHE.pop(oldest, None)
+    _ADMIN_POLICY_CACHE[key] = (time.monotonic(), val)
 
 ANALYTICS_RULES: list[tuple[re.Pattern, str, str, str, int]] = [
     (re.compile(r"doctor.*(load|workload|busy|busiest|most|tokens?|count|consult)|workload.*doctor|busiest doctor", re.IGNORECASE), "DOCTOR_WORKLOAD", "bar", "Doctor Workload (OPD Consultations)", 30),
@@ -410,6 +435,7 @@ async def handle_admin_chat(message: str, conversation_id: str, username: str, r
             logger.error("Analytics template %s failed: %s", tpl, exc)
 
     # 5. Execute access-controlled hybrid policy retrieval
+    rag_tainted_stripped = 0
     if wants_policy:
         rag_res = await retrieve_secure(msg, username=username, role=role, top_k=3)
         if rag_res.get("blocked"):
@@ -422,8 +448,30 @@ async def handle_admin_chat(message: str, conversation_id: str, username: str, r
             }
         citations = rag_res.get("citations") or []
         rag_context = rag_res.get("context_block") or ""
+        rag_tainted_stripped = int(rag_res.get("tainted_stripped") or 0)
         if citations:
             data_sources.append("Policy Documents")
+
+    cache_hit = False
+    cache_key: tuple[str, tuple[str, ...], str, int] | None = None
+    norm_q = re.sub(r"\s+", " ", msg.strip().lower())
+    is_pure_policy_cacheable = bool(
+        not analytics_results and rag_context and citations and rag_tainted_stripped == 0
+    )
+    if is_pure_policy_cacheable:
+        cache_key = (
+            (role or "").upper(),
+            tuple(allowed_levels_for_role(role)),
+            norm_q,
+            get_kb_version(),
+        )
+        cached = _admin_cache_get(cache_key)
+        if cached is not None:
+            cache_hit = True
+            return {
+                **cached,
+                "cacheHit": True,
+            }
 
     # 6. Build grounded response (FAST path for pure analytics — <300 ms, exact DB math!)
     if analytics_results and not rag_context:
@@ -438,7 +486,7 @@ async def handle_admin_chat(message: str, conversation_id: str, username: str, r
             "followUps": ["Summarize today's hospital activity", "Show doctor workload this month", "What is the cancellation policy?"],
         }
     else:
-        # Policy / hybrid query: grounded synthesis via Qwen3-4B with fast clean fallback
+        # Policy / hybrid query: grounded synthesis via configured local LLM with fast clean fallback
         analytics_text = _format_analytics_response(analytics_results) if analytics_results else ""
         system_prompt = (
             "You are the Operations Assistant for Aarogya Multi-Specialty Hospital.\n"
@@ -452,15 +500,18 @@ async def handle_admin_chat(message: str, conversation_id: str, username: str, r
         if analytics_text:
             user_payload += f"\nVerified Hospital Metrics:\n{analytics_text}\n"
         if rag_context:
-            user_payload += f"\nReference Policy Documents:\n{rag_context[:1400]}\n"
+            user_payload += f"\nReference Policy Documents:\n{rag_context[:850]}\n"
 
         try:
-            llm_res = await chat_completion(
-                [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_payload}],
-                temperature=0.1,
-                timeout=14.0,
-                num_predict=150,
-                num_ctx=1536,
+            llm_res = await asyncio.wait_for(
+                chat_completion(
+                    [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_payload}],
+                    temperature=0.1,
+                    timeout=settings.ollama_admin_timeout,
+                    num_predict=settings.ollama_admin_num_predict,
+                    num_ctx=settings.ollama_admin_num_ctx,
+                ),
+                timeout=settings.ollama_admin_timeout,
             )
             llm_text = llm_res["content"].strip()
             if analytics_text and llm_text:
@@ -501,11 +552,15 @@ async def handle_admin_chat(message: str, conversation_id: str, username: str, r
         else ["What is the cancellation policy?", "What is the patient registration process?", "Summarize today's hospital activity"]
     )
 
-    return {
+    resp = {
         "answer": safe_answer,
         "dataSources": data_sources,
         "citations": citations,
         "chart": chart_spec,
         "securityStatus": "REDACTED" if redacted else "OK",
         "followUps": follow_ups,
+        "cacheHit": cache_hit,
     }
+    if cache_key is not None and not redacted:
+        _admin_cache_put(cache_key, resp)
+    return resp

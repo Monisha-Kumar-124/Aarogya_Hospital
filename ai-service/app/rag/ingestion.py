@@ -17,6 +17,11 @@ logger = logging.getLogger(__name__)
 
 COLLECTION_MAIN = "hospital_kb"
 COLLECTION_SEC_TEST = "hospital_kb_security_test"
+_KB_VERSION = 1
+
+
+def get_kb_version() -> int:
+    return _KB_VERSION
 
 
 def get_chroma_client() -> chromadb.HttpClient:
@@ -117,12 +122,15 @@ def _ingest_folder_list(client: chromadb.HttpClient, collection_name: str, folde
 
 
 def ingest_knowledge_base(include_security_test_docs: bool = True) -> dict[str, Any]:
+    global _KB_VERSION
     client = get_chroma_client()
     main_res = _ingest_folder_list(client, COLLECTION_MAIN, ["public", "internal", "restricted"])
     result: dict[str, Any] = {"main": main_res}
     if include_security_test_docs:
         result["security_test"] = _ingest_folder_list(client, COLLECTION_SEC_TEST, ["security_test_docs"])
-    logger.info("KB ingestion finished: %s", result)
+    _KB_VERSION += 1
+    result["kbVersion"] = _KB_VERSION
+    logger.info("KB ingestion finished (v%d): %s", _KB_VERSION, result)
     return result
 
 

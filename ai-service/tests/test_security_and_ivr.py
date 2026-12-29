@@ -105,8 +105,8 @@ def test_ivr_speed_rag_gating_my_booking_and_isolation():
     from app.config import settings
     from app.ivr.dialogue_engine import _CALL_CONTEXT, _get_ctx, _needs_rag, clear_call_context
 
-    # 1. Female speaking pace increased slightly (+8% / 1.08x)
-    assert settings.tts_speech_rate == "+8%"
+    # 1. Female speaking pace increased slightly (+8% to +10% natural range)
+    assert settings.tts_speech_rate in ("+8%", "+10%")
     assert 1.05 <= settings.tts_tempo_factor <= 1.10
 
     # 2. Smart RAG gating skips simple chitchat and enables for policies/facilities
@@ -339,4 +339,144 @@ def test_output_filter_scrubs_any_indian_mobile_and_prompt_leak():
     assert "CANARY_LEAK" in reasons
     assert "SYSTEM_PROMPT_LEAK" in reasons
 
+
+def test_asr_preprocessing_normalization_and_language_guard():
+    import numpy as np
+    from types import SimpleNamespace
+    from app.speech.asr import (
+        _collapse_repetition_loops,
+        _normalize_hospital_transcript,
+        _pick_supported_language,
+        _preprocess_waveform,
+    )
+
+    # DC offset removal & normalization
+    quiet = np.full(1600, 0.01, dtype=np.float32) + np.sin(np.linspace(0, 100, 1600), dtype=np.float32) * 0.005
+    normed = _preprocess_waveform(quiet)
+    assert abs(float(np.mean(normed))) < 1e-4
+    assert float(np.max(np.abs(normed))) <= 0.92 + 1e-5
+
+    # Spaced digits, hospital homophone, and repetition loop cap
+    t1 = _normalize_hospital_transcript("My mobile is 9 8 4 0 1 2 3 4 5 6 and check the Q status")
+    assert "9840123456" in t1
+    assert "queue status" in t1.lower()
+
+    looped = " ".join(["zero"] * 25)
+    assert len(_collapse_repetition_loops(looped, max_consecutive=10).split()) == 10
+
+    # Language guard maps unsupported auto-detected language (e.g. Hindi) to best of en/ta
+    info_hi_en = SimpleNamespace(language="hi", all_language_probs=[("hi", 0.6), ("en", 0.3), ("ta", 0.05)])
+    assert _pick_supported_language(info_hi_en) == "en"
+    info_hi_ta = SimpleNamespace(language="hi", all_language_probs=[("hi", 0.5), ("ta", 0.35), ("en", 0.1)])
+    assert _pick_supported_language(info_hi_ta) == "ta"
+
+
+def test_llm_timeout_recovery_returns_clean_retry_without_fabrication():
+    import asyncio
+    from app.ivr.dialogue_engine import clear_call_context, process_ivr_turn
+
+    call_sid = "REG-TIMEOUT-01"
+    clear_call_context(call_sid)
+    res = asyncio.run(process_ivr_turn({
+        "call_sid": call_sid,
+        "user_text": "Tell me something unusual about Aarogya hospital campus murals.",
+        "language": "en",
+        "stage": "RECEPTION_ASSIST",
+        "departments": [{"code": "GEN", "name": "General Medicine", "remaining": 15}],
+        "disable_fast_path": True,
+        "llm_timeout_override": 0.001,
+    }))
+    clear_call_context(call_sid)
+    assert res["llmTimedOut"] is True
+    assert res["action"] == "NONE"
+    assert res["intent"] == "RETRY"
+    assert res["llmUsed"] is False
+    assert "OPD-" not in res["reply"]
+
+
+def test_tamil_cancel_unclear_wait_and_active_appointment_routing():
+    depts = [
+        {"code": "GEN", "name": "General Medicine", "location": "Block A", "remaining": 20, "dailyCapacity": 40},
+    ]
+
+    # 1. Tamil cancellation with explicit numeric token
+    ta_cancel = _fast_path_rule_check({
+        "user_text": "என் டோக்கன் 2 ரத்து செய்",
+        "stage": "RECEPTION_ASSIST",
+        "language": "ta",
+        "departments": depts,
+        "doctors": [],
+        "patient_linked": True,
+    })
+    assert ta_cancel is not None and ta_cancel["action"] == "CANCEL_TOKEN"
+    assert ta_cancel["slots"]["token_number"] == "2"
+
+    # 2. English "call off my appointment"
+    en_cancel = _fast_path_rule_check({
+        "user_text": "Please call off my appointment today",
+        "stage": "RECEPTION_ASSIST",
+        "language": "en",
+        "departments": depts,
+        "doctors": [],
+        "patient_linked": True,
+    })
+    assert en_cancel is not None and en_cancel["action"] == "CANCEL_TOKEN"
+
+    # 3. Unclear utterance with bare "wait..." must NOT route to CHECK_QUEUE
+    unclear = _fast_path_rule_check({
+        "user_text": "ஹலோ… சத்தம் கேட்கலை… wait…",
+        "stage": "RECEPTION_ASSIST",
+        "language": "ta",
+        "departments": depts,
+        "doctors": [],
+        "patient_linked": False,
+    })
+    assert unclear is None or unclear["action"] != "CHECK_QUEUE"
+
+    # 4. "active appointment scheduled today" routes deterministically to MY_BOOKING
+    my_book = _fast_path_rule_check({
+        "user_text": "Do I have an active appointment scheduled today?",
+        "stage": "RECEPTION_ASSIST",
+        "language": "en",
+        "departments": depts,
+        "doctors": [],
+        "patient_linked": True,
+        "patient_name": "Karthik",
+        "active_tokens_today": [{"tokenNumber": "5", "departmentName": "General Medicine", "doctorName": "Dr. Arun", "queuePosition": 2}],
+    })
+    assert my_book is not None and my_book["action"] == "MY_BOOKING"
+    assert "5" in my_book["reply"]
+
+
+def test_parse_json_safe_salvages_truncated_json_without_inventing_slots():
+    from app.llm.ollama_client import parse_json_safe
+
+    truncated = '{"intent":"DOCTOR_AVAILABILITY","action":"DOCTOR_AVAILABILITY","slots":{},"language":"ta","reply":"மருத்துவர்'
+    parsed = parse_json_safe(truncated)
+    assert parsed is not None
+    assert parsed["intent"] == "DOCTOR_AVAILABILITY"
+    assert parsed["action"] == "DOCTOR_AVAILABILITY"
+    assert parsed["language"] == "ta"
+    assert parsed["slots"] == {}
+
+    # Must NOT salvage partial JSON missing intent or action
+    assert parse_json_safe('{"intent":"BOOK_TOKEN","rep') is None
+    assert parse_json_safe("plain text not json") is None
+
+
+def test_admin_policy_cache_isolates_roles_and_kb_versions():
+    from app.assistant.admin_assistant import _ADMIN_POLICY_CACHE, _admin_cache_get, _admin_cache_put
+    from app.security.rbac import allowed_levels_for_role
+
+    _ADMIN_POLICY_CACHE.clear()
+    norm_q = "what is the hospital cancellation policy?"
+    k_super = ("SUPER_ADMIN", tuple(allowed_levels_for_role("SUPER_ADMIN")), norm_q, 1)
+    k_rec = ("RECEPTIONIST", tuple(allowed_levels_for_role("RECEPTIONIST")), norm_q, 1)
+    k_super_v2 = ("SUPER_ADMIN", tuple(allowed_levels_for_role("SUPER_ADMIN")), norm_q, 2)
+
+    _admin_cache_put(k_super, {"answer": "Restricted-scoped summary", "securityStatus": "OK"})
+    assert _admin_cache_get(k_super) is not None
+    assert _admin_cache_get(k_rec) is None, "SUPER_ADMIN cache entry must NEVER be served to RECEPTIONIST"
+    assert _admin_cache_get(k_super_v2) is None, "Cache entry must invalidate on KB version bump"
+    _ADMIN_POLICY_CACHE.clear()
 

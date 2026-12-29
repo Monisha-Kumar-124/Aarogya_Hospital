@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import logging
 import threading
 
@@ -50,7 +51,13 @@ def embed_passages(texts: list[str]) -> list[list[float]]:
     return [v.tolist() for v in vecs]
 
 
-def embed_query(text: str) -> list[float]:
+@lru_cache(maxsize=256)
+def _embed_query_cached(norm_text: str) -> tuple[float, ...]:
     model = get_embedding_model()
-    vec = model.encode([f"query: {text}"], normalize_embeddings=True, show_progress_bar=False)[0]
-    return vec.tolist()
+    vec = model.encode([f"query: {norm_text}"], normalize_embeddings=True, show_progress_bar=False)[0]
+    return tuple(float(x) for x in vec.tolist())
+
+
+def embed_query(text: str) -> list[float]:
+    norm = " ".join((text or "").strip().lower().split())
+    return list(_embed_query_cached(norm))

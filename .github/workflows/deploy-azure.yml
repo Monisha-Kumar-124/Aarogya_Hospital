@@ -148,17 +148,28 @@ jobs:
           fi
           echo "==> Verified .env permissions ($(stat -c '%U:%G %a' .env))."
 
-          # Safely upgrade old non-secret defaults in-place without changing inode, owner, mode, or secrets
-          if grep -q '^WHISPER_MODEL=small$' .env; then
-            TMP_ENV="$(mktemp)"
-            trap 'rm -f "$TMP_ENV"' EXIT
-            chmod 600 "$TMP_ENV"
-            sed 's/^WHISPER_MODEL=small$/WHISPER_MODEL=large-v3-turbo/' .env > "$TMP_ENV"
-            cat "$TMP_ENV" > .env
-            rm -f "$TMP_ENV"
-            trap - EXIT
-            echo "==> Upgraded non-secret default WHISPER_MODEL=small -> large-v3-turbo in .env."
-          fi
+          # Safely align non-secret model defaults in-place without changing inode, owner, mode, or secrets
+          _set_nonsecret_env() {
+            local key="$1" old_val="$2" new_val="$3"
+            if grep -q "^${key}=${old_val}$" .env; then
+              TMP_ENV="$(mktemp)"
+              trap 'rm -f "$TMP_ENV"' EXIT
+              chmod 600 "$TMP_ENV"
+              sed "s|^${key}=${old_val}$|${key}=${new_val}|" .env > "$TMP_ENV"
+              cat "$TMP_ENV" > .env
+              rm -f "$TMP_ENV"
+              trap - EXIT
+              echo "==> Updated non-secret default ${key}=${old_val} -> ${new_val} in .env."
+            elif ! grep -q "^${key}=" .env; then
+              printf '\n%s=%s\n' "$key" "$new_val" >> .env
+              echo "==> Added non-secret default ${key}=${new_val} to .env."
+            fi
+          }
+          _set_nonsecret_env WHISPER_MODEL large-v3-turbo small
+          _set_nonsecret_env WHISPER_BEAM_SIZE 2 1
+          _set_nonsecret_env OLLAMA_MODEL qwen3:4b qwen3:1.7b
+          _set_nonsecret_env TTS_SPEECH_RATE '+8%' '+10%'
+          _set_nonsecret_env TTS_TEMPO_FACTOR 1.08 1.10
           if ! grep -q '^PRELOAD_MODELS=' .env; then
             printf '\nPRELOAD_MODELS=true\n' >> .env
             echo "==> Added non-secret default PRELOAD_MODELS=true to .env."

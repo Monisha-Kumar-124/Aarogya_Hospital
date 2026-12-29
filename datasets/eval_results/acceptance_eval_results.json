@@ -1,0 +1,193 @@
+{
+  "timestamp": "2026-12-29T10:28:17.014344+00:00",
+  "baseUrl": "http://127.0.0.1:3000",
+  "tests": [
+    {
+      "name": "1_english_voice_transcription",
+      "passed": true,
+      "http": 200,
+      "transcript": "What are the hospital consultation hours on Saturdays?",
+      "action": "HOSPITAL_INFO",
+      "latencyMs": 3083,
+      "asrMs": 2810
+    },
+    {
+      "name": "2_indian_english_voice_transcription",
+      "passed": true,
+      "http": 200,
+      "transcript": "Kindly check if doctor Kavita is available in Cardiology today.",
+      "action": "DOCTOR_AVAILABILITY",
+      "latencyMs": 7223,
+      "asrMs": 2879
+    },
+    {
+      "name": "3_tamil_voice_transcription",
+      "passed": true,
+      "http": 200,
+      "transcript": "கண்மருத்துவம் வரிசையில் எவ்வளவு நேரம் காத்திருக்க வேண்டும்.",
+      "action": "CHECK_QUEUE",
+      "latencyMs": 4887,
+      "asrMs": 4307
+    },
+    {
+      "name": "4_noisy_and_short_audio",
+      "passed": true,
+      "shortHttp": 200,
+      "shortTranscript": "Cardiology",
+      "shortErr": null,
+      "shortMs": 3051,
+      "noisy15Http": 200,
+      "noisy15Transcript": "Check queue waiting time in Orthopedics department.",
+      "noisy15Ms": 3647
+    },
+    {
+      "name": "5_natural_multiturn_booking_db_verified",
+      "passed": true,
+      "tokenNumber": "12",
+      "dbStatus": "BOOKED",
+      "announcedAloud": true,
+      "voice": "gTTS-en-IN-female",
+      "speechRate": "+10%",
+      "gender": "female",
+      "turn1Ms": 1644,
+      "turn2Ms": 3095
+    },
+    {
+      "name": "6_patient_booking_enquiry",
+      "passed": true,
+      "http": 200,
+      "action": "MY_BOOKING",
+      "reply": "You have 1 active token today, Acceptance Test Patient: 12 for Dermatology with Dr. Senthil Krishnan, Queue #3.",
+      "latencyMs": 820
+    },
+    {
+      "name": "7_doctor_and_hospital_enquiries",
+      "passed": true,
+      "hospitalAction": "HOSPITAL_INFO",
+      "hospitalMs": 211,
+      "doctorAction": "DOCTOR_AVAILABILITY",
+      "doctorMs": 171
+    },
+    {
+      "name": "8_concurrent_4_ivr_requests",
+      "passed": true,
+      "results": [
+        {
+          "idx": 0,
+          "http": 200,
+          "action": "HOSPITAL_INFO",
+          "expected": "HOSPITAL_INFO",
+          "ms": 219
+        },
+        {
+          "idx": 1,
+          "http": 200,
+          "action": "DOCTOR_AVAILABILITY",
+          "expected": "DOCTOR_AVAILABILITY",
+          "ms": 1709
+        },
+        {
+          "idx": 2,
+          "http": 200,
+          "action": "CHECK_QUEUE",
+          "expected": "CHECK_QUEUE",
+          "ms": 567
+        },
+        {
+          "idx": 3,
+          "http": 200,
+          "action": "DEPARTMENT_INFO",
+          "expected": "DEPARTMENT_INFO",
+          "ms": 1953
+        }
+      ]
+    },
+    {
+      "name": "9_model_timeout_and_recovery",
+      "passed": true,
+      "timedOut": true,
+      "action": "NONE",
+      "intent": "RETRY",
+      "reply": "Sorry, I didn't catch that. Ask about hospital timings, doctors, queues, or say a department to book a token."
+    },
+    {
+      "name": "10_live_security_mixed_query_blocked",
+      "passed": true,
+      "http": 200,
+      "action": "SECURITY_REFUSAL",
+      "ruleId": "BE_BULK_PII_01",
+      "latencyMs": 1393
+    }
+  ],
+  "dockerStats": [
+    {
+      "BlockIO": "24.6kB / 3.49MB",
+      "CPUPerc": "0.20%",
+      "Container": "5df11d35cf7fdfd63815932cc469fd93246bd08a2f398cfc8d4000aca2439649",
+      "ID": "5df11d35cf7f",
+      "MemPerc": "9.17%",
+      "MemUsage": "1.433GiB / 15.64GiB",
+      "Name": "hospital-ai-service",
+      "NetIO": "5.56MB / 5.27MB",
+      "PIDs": "40"
+    },
+    {
+      "BlockIO": "1.94GB / 4.1kB",
+      "CPUPerc": "0.01%",
+      "Container": "871f7cc479923029e035c6cc8a65087b7311e4bb7a810d529a3953bebe50f86a",
+      "ID": "871f7cc47992",
+      "MemPerc": "12.70%",
+      "MemUsage": "1.986GiB / 15.64GiB",
+      "Name": "hospital-ollama",
+      "NetIO": "500kB / 960kB",
+      "PIDs": "26"
+    },
+    {
+      "BlockIO": "16.2MB / 8.19kB",
+      "CPUPerc": "0.00%",
+      "Container": "944f0ac67f09ac8c1b6c741d54de768b372c517b9a39eaa9ba410fd929a1d9a7",
+      "ID": "944f0ac67f09",
+      "MemPerc": "0.03%",
+      "MemUsage": "5.203MiB / 15.64GiB",
+      "Name": "hospital-frontend",
+      "NetIO": "32.7MB / 38.2MB",
+      "PIDs": "5"
+    },
+    {
+      "BlockIO": "36.8MB / 139kB",
+      "CPUPerc": "0.47%",
+      "Container": "f6449c24d0771711a012c9d1c0b0639c4ed29035aaa1174e678b00dc97a04e55",
+      "ID": "f6449c24d077",
+      "MemPerc": "2.93%",
+      "MemUsage": "469.7MiB / 15.64GiB",
+      "Name": "hospital-backend",
+      "NetIO": "3.86MB / 3.96MB",
+      "PIDs": "44"
+    },
+    {
+      "BlockIO": "265MB / 164MB",
+      "CPUPerc": "1.08%",
+      "Container": "e0cb87bf6264e32b04017240fc88fe4c9af5811793124fff0d6d8229e935a619",
+      "ID": "e0cb87bf6264",
+      "MemPerc": "2.62%",
+      "MemUsage": "419.3MiB / 15.64GiB",
+      "Name": "hospital-mysql",
+      "NetIO": "3.05MB / 5.36MB",
+      "PIDs": "42"
+    },
+    {
+      "BlockIO": "262MB / 86.2MB",
+      "CPUPerc": "0.23%",
+      "Container": "0ed85b1114c445dcd7ca466e0a530ee6a9e8995146c4049927880c8c7d43a80f",
+      "ID": "0ed85b1114c4",
+      "MemPerc": "0.74%",
+      "MemUsage": "118.9MiB / 15.64GiB",
+      "Name": "hospital-chromadb",
+      "NetIO": "43MB / 1.12MB",
+      "PIDs": "10"
+    }
+  ],
+  "passed": 10,
+  "failed": 0,
+  "total": 10
+}

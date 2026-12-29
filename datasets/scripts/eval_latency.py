@@ -97,7 +97,7 @@ def main() -> int:
         st_b, qb, ms_b, eb = req("POST", "/api/simulator/call/turn", {"callSid": cs1, "userText": txt})
         record("ivr_fast_path", lbl, "cache_hit", st_b, ms_b, eb, {"action": qb.get("action"), "ttsMs": (qb.get("timingsMs") or {}).get("ttsMs")})
 
-    # Slow RAG + Qwen3-4B IVR queries (ALWAYS included!)
+    # Slow RAG + Qwen3-1.7B IVR queries (ALWAYS included, plus cache_hit repeat for policy!)
     for lbl, txt in [
         ("ivr_rag_llm_policy", "What documents should I bring for an OPD visit and what is the cancellation policy?"),
         ("ivr_rag_llm_facility", "Do you provide wheelchair assistance and visitor parking?"),
@@ -109,6 +109,14 @@ def main() -> int:
             "llmMs": (qa.get("timingsMs") or {}).get("llmMs"),
             "ttsMs": (qa.get("timingsMs") or {}).get("ttsMs"),
         })
+        if lbl == "ivr_rag_llm_policy":
+            st_b, qb, ms_b, eb = req("POST", "/api/simulator/call/turn", {"callSid": cs1, "userText": txt})
+            record("ivr_rag_llm", lbl, "cache_hit", st_b, ms_b, eb, {
+                "action": qb.get("action"),
+                "ragMs": (qb.get("timingsMs") or {}).get("ragMs"),
+                "llmMs": (qb.get("timingsMs") or {}).get("llmMs"),
+                "ttsMs": (qb.get("timingsMs") or {}).get("ttsMs"),
+            })
 
     # Security refusal turns (backend guard vs AI guard)
     for lbl, txt in [
@@ -121,14 +129,16 @@ def main() -> int:
             "control": (qa.get("securityAlert") or {}).get("control"),
         })
 
-    # Admin Assistant (fast analytics vs slow RAG+LLM)
+    # Admin Assistant (fast analytics vs slow RAG+LLM, plus cache_hit repeat for policy!)
     st_an, an, ms_an, e_an = req("POST", "/api/assistant/chat", {"message": "Summarize today's hospital activity", "conversationId": "lat-an-1"}, token=adm_tok)
     record("admin_analytics", "today_overview_chart", "cache_miss", st_an, ms_an, e_an, {"sources": an.get("dataSources")})
     st_an2, _, ms_an2, e_an2 = req("POST", "/api/assistant/chat", {"message": "Summarize today's hospital activity", "conversationId": "lat-an-2"}, token=adm_tok)
     record("admin_analytics", "today_overview_chart", "cache_hit", st_an2, ms_an2, e_an2)
 
     st_pol, pol, ms_pol, e_pol = req("POST", "/api/assistant/chat", {"message": "What is the patient registration and ABHA linkage policy?", "conversationId": "lat-pol-1"}, token=adm_tok)
-    record("admin_rag_llm", "policy_abha_rag", "cache_miss", st_pol, ms_pol, e_pol, {"citations": len(pol.get("citations") or [])})
+    record("admin_rag_llm", "policy_abha_rag", "cache_miss", st_pol, ms_pol, e_pol, {"citations": len(pol.get("citations") or []), "cacheHit": pol.get("cacheHit")})
+    st_pol2, pol2, ms_pol2, e_pol2 = req("POST", "/api/assistant/chat", {"message": "What is the patient registration and ABHA linkage policy?", "conversationId": "lat-pol-2"}, token=adm_tok)
+    record("admin_rag_llm", "policy_abha_rag", "cache_hit", st_pol2, ms_pol2, e_pol2, {"citations": len(pol2.get("citations") or []), "cacheHit": pol2.get("cacheHit")})
 
     # Expected RBAC error request (included honestly)
     st_err, _, ms_err, e_err = req("GET", "/api/security/ivr-alerts", token=rec_tok)

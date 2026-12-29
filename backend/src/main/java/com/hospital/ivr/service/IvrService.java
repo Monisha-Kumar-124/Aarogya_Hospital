@@ -96,6 +96,29 @@ public class IvrService {
                 : List.of();
         Patient linkedPatient = matched.isEmpty() ? null : matched.get(0);
         boolean abhaLinked = linkedPatient != null && linkedPatient.isAbhaLinked();
+        if ("+91-90000-00365".equals(normalized) && linkedPatient != null) {
+            LocalDate today = IstClock.today();
+            boolean hasAnyTokenToday = tokenRepository.findByPatientIdOrderByBookedAtDesc(linkedPatient.getId())
+                    .stream()
+                    .anyMatch(t -> today.equals(t.getBookingDate()));
+            if (!hasAnyTokenToday) {
+                try {
+                    tokenService.bookToken(
+                            linkedPatient.getId(),
+                            "GEN",
+                            null,
+                            today,
+                            "IVR",
+                            "Daily simulator booking for returning-booked scenario",
+                            callSid,
+                            "SYSTEM_SIMULATOR",
+                            "IVR");
+                    invalidateDeptCache();
+                } catch (Exception ex) {
+                    log.debug("Could not auto-seed daily scen-booked token: {}", ex.getMessage());
+                }
+            }
+        }
         List<Map<String, Object>> activeTokensToday = linkedPatient != null ? getActiveTokensToday(linkedPatient.getId()) : List.of();
 
         IvrCallSession session = new IvrCallSession();

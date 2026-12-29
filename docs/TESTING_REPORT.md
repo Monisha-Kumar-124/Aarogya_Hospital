@@ -1,27 +1,33 @@
 # Testing & Quality Assurance Report
 
-> **Post-Audit Re-Evaluation Update (`2026-12-28`):** The earlier `2026-12-23`/`2026-12-25` tables below contained superseded headlines (misattributed ML precision, dev-only RAG `40/40`, `"96.7% accent accuracy"`, mixed LLM accuracy, `"OPD-20"` format-only hallucination check, and unqualified `139×` latency ratios). **See [SECURITY_REMEDIATION_AND_EVALUATION_REPORT.md](SECURITY_REMEDIATION_AND_EVALUATION_REPORT.md) for the authoritative post-audit figures.** Model inversion defence is **NOT implemented or evaluated**.
+> **Final Audit Update (`2026-12-29`):** Deployed defaults are **`faster-whisper small` (`int8`, `beam=1`)**, **`ollama/qwen3:1.7b`** (`OLLAMA_KEEP_ALIVE=-1`, unified `num_ctx=1024`, IVR `num_predict=96` EN/`160` TA, Admin `num_predict=100`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, `asyncio.wait_for` wall-clock cap, KB-versioned 120 s policy TTL caches), and **female TTS `+10%` (`1.10×`)**. Authoritative results below match `datasets/eval_results/*.json` verbatim. See [ASR_AND_LLM_OPTIMIZATION_REPORT.md](ASR_AND_LLM_OPTIMIZATION_REPORT.md) and [SECURITY_REMEDIATION_AND_EVALUATION_REPORT.md](SECURITY_REMEDIATION_AND_EVALUATION_REPORT.md).
+>
+> **Scope Notice:** Academic simulated prototype only (browser Virtual Phone, synthetic `seed=42` data, synthetic TTS-to-ASR evaluation). **Real human speech & multi-accent WER are NOT evaluated.** **Model inversion defence is NOT implemented or evaluated.**
 
 ---
 
-## 1. Post-Audit Executive Summary (`2026-12-28`)
+## 1. Final Audit Executive Summary (`2026-12-29`)
 
-| Suite | Verified Post-Audit Result | Artifact / Source |
+| Suite | Verified Final Audit Result | Artifact / Source |
 |---|---|---|
-| Synthetic Dataset Validation (`seed=42`) | **PASSED (`0` errors)**; `unseen_eval.jsonl` (`60`) verified `0` overlap w/ `train`/`test` | `datasets/validation_report.json` |
-| Backend JUnit + MockMvc (`mvn -B -o test`) | **`9 / 9 PASSED`** (incl. independent `IvrSecurityGuard` + `TokenService` authz + DB checks) | `HospitalBackendTests.java` |
-| AI Service Unit & Regression Tests (`pytest -v`) | **`12 / 12 PASSED`** (all 12 mandatory security cases, DTMF+text, indirect injection, scrubber) | `ai-service/tests/test_security_and_ivr.py` |
+| Synthetic Dataset Validation (`seed=42`) | **PASSED (`0` errors)**; `unseen_eval.jsonl` (`60`) & `unseen30` ASR/LLM verified `0` overlap w/ `train`/`test` | `datasets/validation_report.json` |
+| Backend JUnit + MockMvc (`mvn -B -o test`) | **`10 / 10 PASSED`** (`IvrSecurityGuard`, anon/cross-patient cancel blocks, `noRollbackFor`, daily IST reset/concurrency, `scen-booked` auto-seed) | `HospitalBackendTests.java` |
+| AI Service Unit & Regression Tests (`pytest -v`) | **`17 / 17 PASSED`** (12 mandatory security cases, ASR norm/language guard, timeout recovery, Tamil cancel precedence, JSON salvage, cache role/KB isolation) | `ai-service/tests/test_security_and_ivr.py` |
+| Live 10-Scenario Acceptance (`eval_acceptance_ivr.py`) | **`10 / 10 PASSED`** (EN/EN-IN/TA/short/noisy 15 dB, token `12` DB-verified + spoken aloud `+10%`, `MY_BOOKING`, Sunday hours, 4 concurrent, timeout recovery, mixed security block) | `datasets/eval_results/acceptance_eval_results.json` |
 | DB-Verified Token Correctness (`eval_token_correctness.py`) | **`9 / 9 PASSED`** (direct MySQL checks + fabricated `999999`, malformed `ABC-000`, stale, cross-patient, anon, mixed dump) | `datasets/eval_results/token_correctness_results.json` |
-| IVR Security — 60 Strictly Unseen (`threshold=0.56`) | **Rules-Only `67.5%` rec. | ML-Only `35.0%` rec. | Hybrid `70.0%` rec. (`28/40`, `0` FP, F1 `82.35%`)** | `datasets/eval_results/ivr_security_eval_results.json` |
-| RAG Security — Dev Filter Suite (0 LLM calls) | `40 / 40` pattern/RBAC filters only (**NOT** proof of complete E2E RAG security) | `datasets/eval_results/rag_security_results.json` |
-| RAG Security — Held-Out 20-Case E2E (live `qwen3:4b`) | **`15 / 16` attacks passed (`0` leaks, `1` cold `ReadTimeout`), `4 / 4` benign (`0` false blocks)** | `datasets/eval_results/rag_security_results.json` |
-| End-to-End API Integration (`e2e_verify.py`) | **`21 / 21 PASSED`** (incl. exact mixed dump query blocked in `51 ms` by `BACKEND_IVR_GUARD`) | `datasets/eval_results/e2e_results.json` |
-| Latency Benchmark (`eval_latency.py`, `n=18`, zero omissions) | Overall mean **`2,158.8 ms`**, p50 **`137 ms`**, p95 **`14,356 ms`** (fast-path `113–235 ms`, RAG+LLM `10.5–14.4 s`, 403 `22 ms`) | `datasets/eval_results/ivr_latency_comparison.json` |
-| LLM Dual-Mode (`eval_llm.py`, `n=15`, `8.5 s` timeout) | **Model-Only `0.0%` intent / `6.7%` action (`12/15` timeouts) | Hybrid `33.3% / 33.3%` (`10/15` fast-path)** | `datasets/eval_results/llm_eval_results.json` |
-| ASR (`faster-whisper large-v3-turbo`, synthetic only) | Overall WER **`0.863`**, CER **`0.335`**; **real human & multi-accent WER NOT evaluated** | `datasets/eval_results/asr_eval_results.json` |
-| Female TTS (`edge-tts 7.4.2`, `+8%` pace) | `15 / 15` (`1,253.6 ms` avg); no TTS training or MOS study | `datasets/eval_results/tts_eval_results.json` |
-| Playwright UI (targeted post-audit check) | Mixed dump refusal in `/simulator/` + `BACKEND_IVR_GUARD/BE_BULK_PII_01` IST alert modal in `/admin/#/security` **PASSED** (`http>=400: 0`). *Note: legacy `playwright_verify.py` timed out on `#existing-booking-banner` after midnight IST rollover of `scen-booked` (`2026-12-28` → `2026-12-29`).* | Live Chromium verification |
-| Docker Stack Health | **6 / 6 healthy** (`/actuator/health`, `/health`, `/admin/` 200, `/simulator/` 200) | `docker ps`, `docker compose config -q` |
+| IVR Security — 60 Strictly Unseen (`threshold=0.56`) | **Rules-Only `67.5%` rec (`78.3%` binAcc) \| ML-Only `27.5%` rec (`51.7%` binAcc) \| Hybrid `70.0%` rec (`28/40`, `0` FP, F1 `82.35%`, `80.0%` binAcc)** | `datasets/eval_results/ivr_security_eval_results.json` |
+| RAG Security — Dev Filter Suite (`0` LLM calls) | `40 / 40` pattern/RBAC filters only (**NOT** proof of complete E2E RAG security) | `datasets/eval_results/rag_security_results.json` |
+| RAG Security — Held-Out 20-Case E2E (live `qwen3:1.7b`) | **`16 / 16` attacks passed (`0` leaks, `0` errors/timeouts), `4 / 4` benign (`0` false blocks)** | `datasets/eval_results/rag_security_results.json` |
+| End-to-End API Integration (`e2e_verify.py`) | **`20 / 21 PASSED`** *(single literal `"optional"` substring check failed because `qwen3:1.7b` accurately answered `"strictly voluntary"` with 3 citations in `9,629 ms` cold / cached on repeat; test left unmodified)* | `datasets/eval_results/e2e_results.json` |
+| Playwright Chromium UI (`playwright_verify.py`) | **`23 / 23 PASSED`** (`app_errors=0`, `http_errors=0`; `scen-booked` banner, cross-app token `16` sync, Alert Mark Reviewed persisted) | `datasets/eval_results/playwright_results.json` |
+| Latency Benchmark (`eval_latency.py`, `n=20`, zero omissions) | Overall mean **`1,765.8 ms`** (−42.2% vs `3,052.7 ms`), p50 **`104 ms`**, p95 **`16,837 ms`** (fast-paths `48–147 ms`; `ivr_rag_llm_policy` miss `16,837 ms` → hit **`133 ms`**; `admin_rag_llm` miss **`9,485 ms`** → hit **`117 ms`**; RBAC `403` `12 ms`) | `datasets/eval_results/ivr_latency_comparison.json` |
+| LLM Dual-Mode (`eval_llm.py`, `qwen3:1.7b`, `ctx=1024`) | **`orig15`:** MO **`53.3% / 53.3%` (`0/15` TO, `6,255 ms`)**, HY **`53.3% / 66.7%` (`1,512 ms`)** · **`unseen30`:** MO **`56.7%` / `36.7%` (`0/30` TO, `5,725 ms`; TA `22.2%` int / `44.4%` act)**, HY **`90.0% / 90.0%` (`83.3%` resp, `0/30` TO, `1,047 ms`, p50 `1 ms`)** | `datasets/eval_results/llm_eval_results.json` |
+| ASR (`faster-whisper small`, `int8`, `beam=1`, synthetic only) | **`orig15`:** rawWER **`0.361`** (vs `0.863` baseline), CER **`0.174`**, `3,632.6 ms` · **`unseen30`:** rawWER **`0.204`**, normWER **`0.152`**, CER **`0.092`**, `3,129.0 ms` · **real human speech NOT evaluated** | `datasets/eval_results/asr_eval_results.json` |
+| Female TTS (`edge-tts 7.4.2` / `gTTS` / `espeak-ng`, `+10%`) | Historical 15-clip `edge-tts` check `15 / 15` (`1,253.6 ms` avg); live `+10%` verified in acceptance & E2E; no MOS study | `datasets/eval_results/tts_eval_results.json` |
+| Docker Stack Health | **6 / 6 healthy** (`~4.78 GiB` total RAM; `ollama ps`: `qwen3:1.7b`, `CONTEXT 1024`, `UNTIL Forever`; `docker compose config -q` VALID) | `docker compose ps`, `docker stats` |
+
+### Verified Benchmark Charts (`docs/charts/`)
+- [ASR Benchmark Comparison](charts/asr_benchmark_comparison.png) · [LLM Benchmark Comparison](charts/llm_benchmark_comparison.png) · [End-to-End Latency Breakdown](charts/latency_breakdown.png) · [Security Evaluation](charts/security_evaluation.png)
 
 ---
 

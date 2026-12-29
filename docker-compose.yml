@@ -44,8 +44,10 @@ services:
     container_name: hospital-ollama
     restart: unless-stopped
     environment:
-      OLLAMA_KEEP_ALIVE: "30m"
-      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: "-1"
+      OLLAMA_NUM_PARALLEL: "2"
+      OLLAMA_FLASH_ATTENTION: "1"
+      OLLAMA_KV_CACHE_TYPE: "q8_0"
     volumes:
       - ollama_models:/root/.ollama
     healthcheck:
@@ -66,7 +68,7 @@ services:
         condition: service_healthy
     environment:
       OLLAMA_HOST: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:1.7b}
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -153,18 +155,28 @@ services:
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
       BACKEND_URL: http://backend:8080
       OLLAMA_BASE_URL: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:1.7b}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:--1}
+      OLLAMA_NUM_THREADS: ${OLLAMA_NUM_THREADS:-4}
+      OLLAMA_IVR_TIMEOUT: ${OLLAMA_IVR_TIMEOUT:-15.0}
+      OLLAMA_IVR_NUM_CTX: ${OLLAMA_IVR_NUM_CTX:-1024}
+      OLLAMA_IVR_NUM_PREDICT: ${OLLAMA_IVR_NUM_PREDICT:-96}
+      OLLAMA_IVR_NUM_PREDICT_TA: ${OLLAMA_IVR_NUM_PREDICT_TA:-160}
+      OLLAMA_ADMIN_NUM_CTX: ${OLLAMA_ADMIN_NUM_CTX:-1024}
+      OLLAMA_ADMIN_NUM_PREDICT: ${OLLAMA_ADMIN_NUM_PREDICT:-100}
+      OLLAMA_ADMIN_TIMEOUT: ${OLLAMA_ADMIN_TIMEOUT:-20.0}
       CHROMA_HOST: chromadb
       CHROMA_PORT: 8000
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-intfloat/multilingual-e5-base}
-      WHISPER_MODEL: ${WHISPER_MODEL:-large-v3-turbo}
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
       WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
       WHISPER_CPU_THREADS: ${WHISPER_CPU_THREADS:-4}
+      WHISPER_BEAM_SIZE: ${WHISPER_BEAM_SIZE:-1}
       PRELOAD_MODELS: ${PRELOAD_MODELS:-true}
       TTS_EN_VOICE: ${TTS_EN_VOICE:-en-IN-NeerjaNeural}
       TTS_TA_VOICE: ${TTS_TA_VOICE:-ta-IN-PallaviNeural}
-      TTS_SPEECH_RATE: ${TTS_SPEECH_RATE:-+8%}
-      TTS_TEMPO_FACTOR: ${TTS_TEMPO_FACTOR:-1.08}
+      TTS_SPEECH_RATE: ${TTS_SPEECH_RATE:-+10%}
+      TTS_TEMPO_FACTOR: ${TTS_TEMPO_FACTOR:-1.10}
       DATASETS_DIR: /datasets
       EVAL_RESULTS_DIR: /eval_results
       AUTO_INGEST_KB: "true"

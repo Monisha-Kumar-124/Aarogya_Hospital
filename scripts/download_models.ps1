@@ -5,9 +5,9 @@
 # ==============================================================================
 
 $ErrorActionPreference = "Stop"
-$OllamaModel = if ($env:OLLAMA_MODEL) { $env:OLLAMA_MODEL } else { "qwen3:4b" }
+$OllamaModel = if ($env:OLLAMA_MODEL) { $env:OLLAMA_MODEL } else { "qwen3:1.7b" }
 $EmbeddingModel = if ($env:EMBEDDING_MODEL) { $env:EMBEDDING_MODEL } else { "intfloat/multilingual-e5-base" }
-$WhisperModel = if ($env:WHISPER_MODEL) { $env:WHISPER_MODEL } else { "large-v3-turbo" }
+$WhisperModel = if ($env:WHISPER_MODEL) { $env:WHISPER_MODEL } else { "small" }
 
 Write-Host "1) Pulling Ollama LLM model: $OllamaModel" -ForegroundColor Cyan
 docker compose exec -T ollama ollama pull $OllamaModel

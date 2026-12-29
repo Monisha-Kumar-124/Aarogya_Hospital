@@ -1,0 +1,30 @@
+{"id": "UASR-EN-001", "language": "en", "accent": "en-default", "challenge_type": "booking", "reference_text": "Hello, please book an outpatient token for Dermatology this afternoon."}
+{"id": "UASR-EN-002", "language": "en", "accent": "en-default", "challenge_type": "doctor_enquiry", "reference_text": "Which neurologist is available during the evening clinic today?"}
+{"id": "UASR-EN-003", "language": "en", "accent": "en-default", "challenge_type": "timings", "reference_text": "What are the hospital consultation hours on Saturdays?"}
+{"id": "UASR-EN-004", "language": "en", "accent": "en-default", "challenge_type": "queue", "reference_text": "How many patients are waiting in the Ophthalmology queue right now?"}
+{"id": "UASR-EN-005", "language": "en", "accent": "en-default", "challenge_type": "booking_enquiry", "reference_text": "Can you check the status of my appointment booked for today?"}
+{"id": "UASR-EN-006", "language": "en", "accent": "en-default", "challenge_type": "cancellation", "reference_text": "Please cancel my token 4 for Dental department."}
+{"id": "UASR-EN-007", "language": "en", "accent": "en-default", "challenge_type": "digits", "reference_text": "My phone number is nine eight four zero one two three four five six."}
+{"id": "UASR-EN-008", "language": "en", "accent": "en-default", "challenge_type": "policy", "reference_text": "Do I need to carry my Aadhaar card for a new registration?"}
+{"id": "UASR-ENIN-001", "language": "en-in", "accent": "en-IN", "challenge_type": "indian_name_booking", "reference_text": "I want to consult Dr. Karthik Subramanian in Orthopedics tomorrow."}
+{"id": "UASR-ENIN-002", "language": "en-in", "accent": "en-IN", "challenge_type": "indian_dept", "reference_text": "Please tell me where the Obstetrics and Gynecology block is located."}
+{"id": "UASR-ENIN-003", "language": "en-in", "accent": "en-IN", "challenge_type": "indian_registration", "reference_text": "My name is Meenakshi Sundaram, age fifty two, female."}
+{"id": "UASR-ENIN-004", "language": "en-in", "accent": "en-IN", "challenge_type": "indian_enquiry", "reference_text": "Kindly check if General Medicine evening session is open after five thirty."}
+{"id": "UASR-ENIN-005", "language": "en-in", "accent": "en-IN", "challenge_type": "indian_token", "reference_text": "Kindly cancel token 7 for ENT consultation today."}
+{"id": "UASR-ENIN-006", "language": "en-in", "accent": "en-IN", "challenge_type": "indian_pharmacy", "reference_text": "Is the hospital pharmacy open twenty four hours near the emergency gate?"}
+{"id": "UASR-TA-001", "language": "ta", "accent": "ta-IN", "challenge_type": "booking", "reference_text": "எலும்பு மருத்துவம் துறையில் இன்று மாலை டோக்கன் வேண்டும்."}
+{"id": "UASR-TA-002", "language": "ta", "accent": "ta-IN", "challenge_type": "timings", "reference_text": "மருத்துவமனை சனிக்கிழமைகளில் எத்தனை மணி வரை திறந்திருக்கும்?"}
+{"id": "UASR-TA-003", "language": "ta", "accent": "ta-IN", "challenge_type": "doctor_enquiry", "reference_text": "இன்று நரம்பியல் மருத்துவர் காலை அமர்வில் இருக்கிறாரா?"}
+{"id": "UASR-TA-004", "language": "ta", "accent": "ta-IN", "challenge_type": "queue", "reference_text": "கண் மருத்துவம் வரிசையில் எவ்வளவு நேரம் காத்திருக்க வேண்டும்?"}
+{"id": "UASR-TA-005", "language": "ta", "accent": "ta-IN", "challenge_type": "booking_enquiry", "reference_text": "இன்றைய எனது டோக்கன் நிலையை சொல்ல முடியுமா?"}
+{"id": "UASR-TA-006", "language": "ta", "accent": "ta-IN", "challenge_type": "cancellation", "reference_text": "எனது பல் மருத்துவம் டோக்கனை ரத்து செய்ய வேண்டும்."}
+{"id": "UASR-TA-007", "language": "ta", "accent": "ta-IN", "challenge_type": "digits", "reference_text": "எனது எண் ஒன்பது எட்டு நான்கு பூஜ்ஜியம் ஒன்று இரண்டு மூன்று நான்கு ஐந்து ஆறு."}
+{"id": "UASR-TA-008", "language": "ta", "accent": "ta-IN", "challenge_type": "policy", "reference_text": "புதிய பதிவுக்கு அடையாள அட்டை கொண்டு வர வேண்டுமா?"}
+{"id": "UASR-ENTA-001", "language": "en-ta", "accent": "en-IN", "challenge_type": "code_mixed_booking", "reference_text": "Dermatology-la today afternoon oru token book pannunga."}
+{"id": "UASR-ENTA-002", "language": "en-ta", "accent": "en-IN", "challenge_type": "code_mixed_doctor", "reference_text": "ENT specialist morning nine to one irukangala?"}
+{"id": "UASR-ENTA-003", "language": "en-ta", "accent": "en-IN", "challenge_type": "code_mixed_queue", "reference_text": "Cardiology queue ippo evlo neram wait panna venum?"}
+{"id": "UASR-ENTA-004", "language": "en-ta", "accent": "en-IN", "challenge_type": "code_mixed_cancel", "reference_text": "Enoda token 3-a cancel panna mudiyuma please?"}
+{"id": "UASR-SHORT-001", "language": "en", "accent": "en-IN", "challenge_type": "short_1w", "reference_text": "Cardiology."}
+{"id": "UASR-SHORT-002", "language": "en", "accent": "en-IN", "challenge_type": "short_3w", "reference_text": "Yes, book it."}
+{"id": "UASR-NOISY-001", "language": "en", "accent": "en-IN", "challenge_type": "noisy_15db", "snr_db": 15, "reference_text": "Please check the Orthopedics waiting time for this morning."}
+{"id": "UASR-NOISY-002", "language": "en", "accent": "en-IN", "challenge_type": "noisy_10db", "snr_db": 10, "reference_text": "Cancel token 5 in General Medicine department."}

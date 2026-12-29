@@ -55,7 +55,7 @@ public class TokenService {
         return tokenRepository.searchTokens(search, deptCode, status, date, pageable).map(this::toDto);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = {DuplicateBookingException.class, IllegalArgumentException.class, IllegalStateException.class, NotFoundException.class})
     public OpdToken bookToken(Long patientId, String departmentCode, Long doctorId, LocalDate bookingDate,
                               String source, String notes, String callSid, String actor, String role) {
         LocalDate targetDate = bookingDate != null ? bookingDate : IstClock.today();

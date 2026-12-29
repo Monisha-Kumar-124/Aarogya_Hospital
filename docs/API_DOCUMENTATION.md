@@ -60,7 +60,7 @@ Returns paginated OPD tokens.
 
 ### `POST /api/tokens`
 - **Request**: `{"patientId": 1, "departmentCode": "CAR", "doctorId": null, "bookingDate": "2026-12-22", "notes": ""}`
-- **Response `201`**: Confirmed token (`OPD-YYYYMMDD-CAR-NNN`) with `queuePosition`.
+- **Response `201`**: Confirmed token (short sequential daily IST number starting at `1`: `"1"`, `"2"`, `"3"`, ...; historical tokens keep legacy `OPD-YYYYMMDD-DEP-NNN` format) with `queuePosition`.
 - **Errors**: `409 Conflict` if duplicate active token exists or daily capacity is exhausted.
 
 ### `POST /api/tokens/{id}/cancel`
@@ -101,7 +101,7 @@ Returns paginated OPD tokens.
 ### `POST /api/assistant/chat`
 Derives `username` and `role` strictly from verified JWT (never trusting client payload).
 - **Request**: `{"message": "Show doctor workload this month", "conversationId": "conv-1"}`
-- **Response `200`**: `{"answer": "...", "dataSources": ["Hospital Data"], "citations": [...], "chart": {"type": "bar", "title": "...", "xKey": "label", "series": [...], "data": [...]}, "securityStatus": "OK", "followUps": [...]}`
+- **Response `200`**: `{"answer": "...", "dataSources": ["Hospital Data"], "citations": [...], "chart": {"type": "bar", "title": "...", "xKey": "label", "series": [...], "data": [...]}, "securityStatus": "OK", "followUps": [...], "cacheHit": false}`
 
 ---
 
@@ -110,7 +110,7 @@ Derives `username` and `role` strictly from verified JWT (never trusting client 
 - `GET /api/simulator/info` — Telephony mode, helpline placeholder (`1800-XXX-XXXX`), live departments, caller line profiles.
 - `POST /api/simulator/call/start` — `{"callerMobile": "+91-90000-00001", "language": "en"}` → Links existing caller directly (no OTP), returns greeting + female TTS audio (`gender: "female"`) + live departments & doctors.
 - `POST /api/simulator/call/turn` — `{"callSid": "SIM-...", "userText": "...", "dtmfDigit": null}` → Handles general hospital enquiries (`HOSPITAL_INFO`, `DOCTOR_AVAILABILITY`, `CONSULTATION_TIMINGS`, `DEPARTMENT_INFO`, `CHECK_QUEUE`, `POLICY_INFO`) and direct booking/cancellation **without OTP**. When a token is booked, sets `tokenAnnouncedAloud: true` and returns female TTS audio explicitly speaking the token number, department, doctor, room, date, and queue position.
-- `POST /api/simulator/call/voice` — Multipart audio (`file`, `callSid`, `language`) → Whisper `large-v3-turbo` ASR → receptionist turn → female TTS audio.
+- `POST /api/simulator/call/voice` — Multipart audio (`file`, `callSid`, `language`) → Whisper `small` (`int8`, `beam_size=1` CPU default; optional `large-v3-turbo` on GPU overlay) ASR → receptionist turn → female TTS audio (`+10%`).
 - `POST /api/simulator/call/end` — `{"callSid": "SIM-..."}`
 - `GET /api/simulator/call/{callSid}/sms` — Session SMS log (token confirmation & cancellation copies; no OTP messages generated).
 

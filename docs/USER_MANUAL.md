@@ -48,8 +48,8 @@ Both applications run against the same backend and database and can be kept open
      - `+91-90000-00365` — Patient with Existing Booking Today (try *"Check my booking"*)
      - `+91-90000-00991` — Hospital Enquiries Only (no booking created)
    Switching to another number automatically ends any active call, clears conversation history and session state, and loads the selected patient scenario cleanly.
-2. Press the green **CALL** button. **Ananya** answers in a natural female voice at a slightly brisk **+8%** speaking pace (`en-IN-NeerjaNeural` / `ta-IN-PallaviNeural` with `gTTS` `1.08×` and offline female `espeak-ng` fallbacks) and welcomes both general enquiries and OPD token booking — **no OTP step is required**.
-3. Speak (using the **SPEAK** microphone button powered by Whisper Large-v3-Turbo), type naturally, or tap a quick prompt chip to ask about:
+2. Press the green **CALL** button. **Ananya** answers in a natural female voice at a slightly brisk **+10%** speaking pace (`en-IN-NeerjaNeural` / `ta-IN-PallaviNeural` with `gTTS` `1.10×` and offline female `espeak-ng` fallbacks) and welcomes both general enquiries and OPD token booking — **no OTP step is required**.
+3. Speak (using the **SPEAK** microphone button powered by `faster-whisper small` INT8, `beam_size=1`), type naturally, or tap a quick prompt chip to ask about:
    - **Hospital timings** (*"Hospital timings"*)
    - **Department details** (*"Which departments do you have?"*)
    - **Doctor availability & consultation timings** (*"Which doctors are available in Cardiology?"*)

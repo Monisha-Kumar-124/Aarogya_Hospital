@@ -460,4 +460,45 @@ class HospitalBackendTests {
         var cancelled = tokenService.cancelByTokenNumber(tok.getTokenNumber(), owner.getId(), "owner cancel", "ivr-system", "IVR");
         assertEquals("CANCELLED", cancelled.getStatus());
     }
+
+    @Test
+    void scenBookedGetsTodayIstTokenAndNoRollbackForDuplicateBooking() throws Exception {
+        // Verify TokenService.bookToken keeps DuplicateBookingException in noRollbackFor (prevents HTTP 500 rollback-only)
+        var method = TokenService.class.getMethod(
+                "bookToken", Long.class, String.class, Long.class, LocalDate.class,
+                String.class, String.class, String.class, String.class, String.class);
+        var txAnn = method.getAnnotation(org.springframework.transaction.annotation.Transactional.class);
+        assertNotNull(txAnn);
+        assertTrue(java.util.Arrays.asList(txAnn.noRollbackFor()).contains(DuplicateBookingException.class),
+                "DuplicateBookingException must be in noRollbackFor so outer IVR turn transaction stays healthy");
+
+        // Register the returning-booked simulator patient (+91-90000-00365)
+        Patient bookedSim = patientService.registerPatient(Map.of(
+                "fullName", "Meenakshi Sundaram",
+                "age", 48,
+                "gender", "FEMALE",
+                "mobileNumber", "+91-90000-00365",
+                "abhaLinked", true,
+                "abhaId", "DEMO-ABHA-0000-0365"
+        ), "test", "ADMIN", null);
+
+        // First call auto-seeds exactly one GEN token for today IST
+        var call1 = ivrService.startCall("+91-90000-00365", "en");
+        @SuppressWarnings("unchecked")
+        var active1 = (java.util.List<Map<String, Object>>) call1.get("activeTodayTokens");
+        assertFalse(active1.isEmpty(), "Expected active today IST token for scen-booked caller");
+        assertEquals("GEN", active1.get(0).get("departmentCode"));
+
+        // Second call does NOT create a duplicate token
+        var call2 = ivrService.startCall("+91-90000-00365", "en");
+        @SuppressWarnings("unchecked")
+        var active2 = (java.util.List<Map<String, Object>>) call2.get("activeTodayTokens");
+        assertEquals(1, active2.size());
+
+        // Attempting duplicate GEN booking today cleanly throws DuplicateBookingException without corrupting state
+        LocalDate today = com.hospital.ivr.config.IstClock.today();
+        assertThrows(DuplicateBookingException.class, () ->
+                tokenService.bookToken(bookedSim.getId(), "GEN", null, today, "IVR", "dup", "SIM-DUP", "ivr-system", "IVR"));
+    }
 }
+
