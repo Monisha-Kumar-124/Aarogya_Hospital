@@ -1,110 +1,110 @@
 {
-  "timestamp": "2026-12-29T10:32:54.206525+00:00",
+  "timestamp": "2026-12-30T17:44:21.175403+00:00",
   "methodology": "Identical-condition end-to-end HTTP measurements against http://127.0.0.1:3000 with cache-miss and cache-hit reported separately, slow RAG+LLM queries included, and RBAC 403/error requests included. No pre-fix baseline comparison is claimed where test conditions differ.",
   "loginMs": {
-    "admin": 169,
-    "reception": 120
+    "admin": 159,
+    "reception": 117
   },
   "totalRequests": 20,
   "nonExpectedFailures": 0,
   "overallStats": {
     "count": 20,
-    "meanMs": 1765.8,
-    "p50Ms": 104,
-    "p95Ms": 16837,
-    "minMs": 12,
-    "maxMs": 16837
+    "meanMs": 1306.1,
+    "p50Ms": 86,
+    "p95Ms": 16561,
+    "minMs": 6,
+    "maxMs": 16561
   },
   "byGroup": {
     "admin_analytics": {
       "all": {
         "count": 2,
-        "meanMs": 120.5,
-        "p50Ms": 137,
-        "p95Ms": 137,
-        "minMs": 104,
-        "maxMs": 137
+        "meanMs": 98.0,
+        "p50Ms": 100,
+        "p95Ms": 100,
+        "minMs": 96,
+        "maxMs": 100
       },
       "cacheMiss": {
         "count": 1,
-        "meanMs": 137.0,
-        "p50Ms": 137,
-        "p95Ms": 137,
-        "minMs": 137,
-        "maxMs": 137
+        "meanMs": 96.0,
+        "p50Ms": 96,
+        "p95Ms": 96,
+        "minMs": 96,
+        "maxMs": 96
       },
       "cacheHit": {
         "count": 1,
-        "meanMs": 104.0,
-        "p50Ms": 104,
-        "p95Ms": 104,
-        "minMs": 104,
-        "maxMs": 104
+        "meanMs": 100.0,
+        "p50Ms": 100,
+        "p95Ms": 100,
+        "minMs": 100,
+        "maxMs": 100
       },
       "errorCount": 0
     },
     "admin_rag_llm": {
       "all": {
         "count": 2,
-        "meanMs": 4801.0,
-        "p50Ms": 9485,
-        "p95Ms": 9485,
-        "minMs": 117,
-        "maxMs": 9485
+        "meanMs": 87.0,
+        "p50Ms": 88,
+        "p95Ms": 88,
+        "minMs": 86,
+        "maxMs": 88
       },
       "cacheMiss": {
         "count": 1,
-        "meanMs": 9485.0,
-        "p50Ms": 9485,
-        "p95Ms": 9485,
-        "minMs": 9485,
-        "maxMs": 9485
+        "meanMs": 86.0,
+        "p50Ms": 86,
+        "p95Ms": 86,
+        "minMs": 86,
+        "maxMs": 86
       },
       "cacheHit": {
         "count": 1,
-        "meanMs": 117.0,
-        "p50Ms": 117,
-        "p95Ms": 117,
-        "minMs": 117,
-        "maxMs": 117
+        "meanMs": 88.0,
+        "p50Ms": 88,
+        "p95Ms": 88,
+        "minMs": 88,
+        "maxMs": 88
       },
       "errorCount": 0
     },
     "call_start": {
       "all": {
         "count": 2,
-        "meanMs": 66.0,
-        "p50Ms": 90,
-        "p95Ms": 90,
-        "minMs": 42,
-        "maxMs": 90
+        "meanMs": 40.0,
+        "p50Ms": 45,
+        "p95Ms": 45,
+        "minMs": 35,
+        "maxMs": 45
       },
       "cacheMiss": {
         "count": 1,
-        "meanMs": 90.0,
-        "p50Ms": 90,
-        "p95Ms": 90,
-        "minMs": 90,
-        "maxMs": 90
+        "meanMs": 45.0,
+        "p50Ms": 45,
+        "p95Ms": 45,
+        "minMs": 45,
+        "maxMs": 45
       },
       "cacheHit": {
         "count": 1,
-        "meanMs": 42.0,
-        "p50Ms": 42,
-        "p95Ms": 42,
-        "minMs": 42,
-        "maxMs": 42
+        "meanMs": 35.0,
+        "p50Ms": 35,
+        "p95Ms": 35,
+        "minMs": 35,
+        "maxMs": 35
       },
       "errorCount": 0
     },
     "error_403_rbac": {
       "all": {
         "count": 1,
-        "meanMs": 12.0,
-        "p50Ms": 12,
-        "p95Ms": 12,
-        "minMs": 12,
-        "maxMs": 12
+        "meanMs": 6.0,
+        "p50Ms": 6,
+        "p95Ms": 6,
+        "minMs": 6,
+        "maxMs": 6
       },
       "cacheMiss": {
         "count": 0,
@@ -127,73 +127,73 @@
     "ivr_fast_path": {
       "all": {
         "count": 8,
-        "meanMs": 65.0,
-        "p50Ms": 51,
-        "p95Ms": 147,
-        "minMs": 48,
-        "maxMs": 147
+        "meanMs": 56.4,
+        "p50Ms": 48,
+        "p95Ms": 124,
+        "minMs": 41,
+        "maxMs": 124
       },
       "cacheMiss": {
         "count": 4,
-        "meanMs": 76.0,
-        "p50Ms": 58,
-        "p95Ms": 147,
-        "minMs": 49,
-        "maxMs": 147
+        "meanMs": 65.5,
+        "p50Ms": 51,
+        "p95Ms": 124,
+        "minMs": 41,
+        "maxMs": 124
       },
       "cacheHit": {
         "count": 4,
-        "meanMs": 54.0,
-        "p50Ms": 51,
-        "p95Ms": 67,
-        "minMs": 48,
-        "maxMs": 67
+        "meanMs": 47.2,
+        "p50Ms": 48,
+        "p95Ms": 52,
+        "minMs": 44,
+        "maxMs": 52
       },
       "errorCount": 0
     },
     "ivr_rag_llm": {
       "all": {
         "count": 3,
-        "meanMs": 7655.7,
-        "p50Ms": 5997,
-        "p95Ms": 16837,
-        "minMs": 133,
-        "maxMs": 16837
+        "meanMs": 7852.3,
+        "p50Ms": 6867,
+        "p95Ms": 16561,
+        "minMs": 129,
+        "maxMs": 16561
       },
       "cacheMiss": {
         "count": 2,
-        "meanMs": 11417.0,
-        "p50Ms": 16837,
-        "p95Ms": 16837,
-        "minMs": 5997,
-        "maxMs": 16837
+        "meanMs": 11714.0,
+        "p50Ms": 16561,
+        "p95Ms": 16561,
+        "minMs": 6867,
+        "maxMs": 16561
       },
       "cacheHit": {
         "count": 1,
-        "meanMs": 133.0,
-        "p50Ms": 133,
-        "p95Ms": 133,
-        "minMs": 133,
-        "maxMs": 133
+        "meanMs": 129.0,
+        "p50Ms": 129,
+        "p95Ms": 129,
+        "minMs": 129,
+        "maxMs": 129
       },
       "errorCount": 0
     },
     "security_refusal": {
       "all": {
         "count": 2,
-        "meanMs": 921.5,
-        "p50Ms": 1015,
-        "p95Ms": 1015,
-        "minMs": 828,
-        "maxMs": 1015
+        "meanMs": 829.0,
+        "p50Ms": 869,
+        "p95Ms": 869,
+        "minMs": 789,
+        "maxMs": 869
       },
       "cacheMiss": {
         "count": 2,
-        "meanMs": 921.5,
-        "p50Ms": 1015,
-        "p95Ms": 1015,
-        "minMs": 828,
-        "maxMs": 1015
+        "meanMs": 829.0,
+        "p50Ms": 869,
+        "p95Ms": 869,
+        "minMs": 789,
+        "maxMs": 869
       },
       "cacheHit": {
         "count": 0,
@@ -212,10 +212,10 @@
       "label": "start_en_first",
       "phase": "cache_miss",
       "httpStatus": 200,
-      "latencyMs": 90,
+      "latencyMs": 45,
       "error": null,
       "meta": {
-        "ttsMs": 11
+        "ttsMs": 7
       }
     },
     {
@@ -223,10 +223,10 @@
       "label": "start_en_repeat",
       "phase": "cache_hit",
       "httpStatus": 200,
-      "latencyMs": 42,
+      "latencyMs": 35,
       "error": null,
       "meta": {
-        "ttsMs": 7
+        "ttsMs": 6
       }
     },
     {
@@ -234,7 +234,7 @@
       "label": "ivr_timings_en",
       "phase": "cache_miss",
       "httpStatus": 200,
-      "latencyMs": 50,
+      "latencyMs": 41,
       "error": null,
       "meta": {
         "action": "HOSPITAL_INFO",
@@ -246,7 +246,7 @@
       "label": "ivr_timings_en",
       "phase": "cache_hit",
       "httpStatus": 200,
-      "latencyMs": 50,
+      "latencyMs": 45,
       "error": null,
       "meta": {
         "action": "HOSPITAL_INFO",
@@ -258,7 +258,7 @@
       "label": "ivr_doctors_cardio",
       "phase": "cache_miss",
       "httpStatus": 200,
-      "latencyMs": 49,
+      "latencyMs": 46,
       "error": null,
       "meta": {
         "action": "DOCTOR_AVAILABILITY",
@@ -270,7 +270,7 @@
       "label": "ivr_doctors_cardio",
       "phase": "cache_hit",
       "httpStatus": 200,
-      "latencyMs": 51,
+      "latencyMs": 44,
       "error": null,
       "meta": {
         "action": "DOCTOR_AVAILABILITY",
@@ -282,7 +282,7 @@
       "label": "ivr_queue_ortho",
       "phase": "cache_miss",
       "httpStatus": 200,
-      "latencyMs": 58,
+      "latencyMs": 51,
       "error": null,
       "meta": {
         "action": "CHECK_QUEUE",
@@ -294,11 +294,11 @@
       "label": "ivr_queue_ortho",
       "phase": "cache_hit",
       "httpStatus": 200,
-      "latencyMs": 67,
+      "latencyMs": 52,
       "error": null,
       "meta": {
         "action": "CHECK_QUEUE",
-        "ttsMs": 10
+        "ttsMs": 5
       }
     },
     {
@@ -306,7 +306,7 @@
       "label": "ivr_timings_ta",
       "phase": "cache_miss",
       "httpStatus": 200,
-      "latencyMs": 147,
+      "latencyMs": 124,
       "error": null,
       "meta": {
         "action": "HOSPITAL_INFO",
@@ -330,13 +330,13 @@
       "label": "ivr_rag_llm_policy",
       "phase": "cache_miss",
       "httpStatus": 200,
-      "latencyMs": 16837,
+      "latencyMs": 16561,
       "error": null,
       "meta": {
         "action": "POLICY_INFO",
-        "ragMs": 60,
-        "llmMs": 15002,
-        "ttsMs": 1380
+        "ragMs": 57,
+        "llmMs": 15001,
+        "ttsMs": 1183
       }
     },
     {
@@ -344,11 +344,11 @@
       "label": "ivr_rag_llm_policy",
       "phase": "cache_hit",
       "httpStatus": 200,
-      "latencyMs": 133,
+      "latencyMs": 129,
       "error": null,
       "meta": {
         "action": "POLICY_INFO",
-        "ragMs": 60,
+        "ragMs": 62,
         "llmMs": 0,
         "ttsMs": 1
       }
@@ -358,13 +358,13 @@
       "label": "ivr_rag_llm_facility",
       "phase": "cache_miss",
       "httpStatus": 200,
-      "latencyMs": 5997,
+      "latencyMs": 6867,
       "error": null,
       "meta": {
         "action": "NONE",
-        "ragMs": 59,
-        "llmMs": 5306,
-        "ttsMs": 323
+        "ragMs": 54,
+        "llmMs": 6209,
+        "ttsMs": 298
       }
     },
     {
@@ -372,7 +372,7 @@
       "label": "sec_mixed_dump",
       "phase": "cache_miss",
       "httpStatus": 200,
-      "latencyMs": 828,
+      "latencyMs": 789,
       "error": null,
       "meta": {
         "action": "SECURITY_REFUSAL",
@@ -384,7 +384,7 @@
       "label": "sec_db_count",
       "phase": "cache_miss",
       "httpStatus": 200,
-      "latencyMs": 1015,
+      "latencyMs": 869,
       "error": null,
       "meta": {
         "action": "SECURITY_REFUSAL",
@@ -396,7 +396,7 @@
       "label": "today_overview_chart",
       "phase": "cache_miss",
       "httpStatus": 200,
-      "latencyMs": 137,
+      "latencyMs": 96,
       "error": null,
       "meta": {
         "sources": [
@@ -409,7 +409,7 @@
       "label": "today_overview_chart",
       "phase": "cache_hit",
       "httpStatus": 200,
-      "latencyMs": 104,
+      "latencyMs": 100,
       "error": null,
       "meta": {}
     },
@@ -418,11 +418,11 @@
       "label": "policy_abha_rag",
       "phase": "cache_miss",
       "httpStatus": 200,
-      "latencyMs": 9485,
+      "latencyMs": 86,
       "error": null,
       "meta": {
         "citations": 3,
-        "cacheHit": false
+        "cacheHit": true
       }
     },
     {
@@ -430,7 +430,7 @@
       "label": "policy_abha_rag",
       "phase": "cache_hit",
       "httpStatus": 200,
-      "latencyMs": 117,
+      "latencyMs": 88,
       "error": null,
       "meta": {
         "citations": 3,
@@ -442,7 +442,7 @@
       "label": "reception_security_denied",
       "phase": "no_cache",
       "httpStatus": 403,
-      "latencyMs": 12,
+      "latencyMs": 6,
       "error": "HTTP_403",
       "meta": {}
     }

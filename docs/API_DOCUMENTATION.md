@@ -105,14 +105,15 @@ Derives `username` and `role` strictly from verified JWT (never trusting client 
 
 ---
 
-## 8. Patient Helpline / IVR Endpoints (Public)
+## 8. Patient Helpline / IVR Endpoints (Session-Token Protected After Call Start)
 
-- `GET /api/simulator/info` — Telephony mode, helpline placeholder (`1800-XXX-XXXX`), live departments, caller line profiles.
-- `POST /api/simulator/call/start` — `{"callerMobile": "+91-90000-00001", "language": "en"}` → Links existing caller directly (no OTP), returns greeting + female TTS audio (`gender: "female"`) + live departments & doctors.
-- `POST /api/simulator/call/turn` — `{"callSid": "SIM-...", "userText": "...", "dtmfDigit": null}` → Handles general hospital enquiries (`HOSPITAL_INFO`, `DOCTOR_AVAILABILITY`, `CONSULTATION_TIMINGS`, `DEPARTMENT_INFO`, `CHECK_QUEUE`, `POLICY_INFO`) and direct booking/cancellation **without OTP**. When a token is booked, sets `tokenAnnouncedAloud: true` and returns female TTS audio explicitly speaking the token number, department, doctor, room, date, and queue position.
-- `POST /api/simulator/call/voice` — Multipart audio (`file`, `callSid`, `language`) → Whisper `small` (`int8`, `beam_size=1` CPU default; optional `large-v3-turbo` on GPU overlay) ASR → receptionist turn → female TTS audio (`+10%`).
-- `POST /api/simulator/call/end` — `{"callSid": "SIM-..."}`
-- `GET /api/simulator/call/{callSid}/sms` — Session SMS log (token confirmation & cancellation copies; no OTP messages generated).
+- `GET /api/simulator/info` — Public. Telephony mode, helpline placeholder (`1800-XXX-XXXX`), live departments, caller line profiles (zero PII).
+- `POST /api/simulator/call/start` — Public. `{"callerMobile": "+91-90000-00181", "language": "en"}` → Issues a 256-bit `SecureRandom` `sessionToken` (stored in `ivr_call_sessions.context_json`). Pre-configured simulator demo mobiles (`14` test lines) auto-link for academic demo; **arbitrary non-demo mobiles NEVER auto-link or enumerate patient existence** (`patientLinked: false`, `lookupMatchType: "VERIFICATION_REQUIRED"`, identical generic greeting). Returns greeting + female TTS audio (`gender: "female"`) + live departments & doctors.
+- **Required on all follow-up call endpoints** (missing/invalid token returns `HTTP 403` and logs `BE_SESSION_TOKEN_01`): `X-Call-Session-Token: <sessionToken>` header (or `sessionToken` body/query fallback).
+- `POST /api/simulator/call/turn` — `{"callSid": "SIM-...", "userText": "...", "dtmfDigit": null}` + `X-Call-Session-Token` → Independent backend `IvrSecurityGuard` (including `BE_CROSS_PHONE_01` blocking foreign 10-digit mobiles, `BE_PAT_CODE_MISMATCH_01`, `BE_BULK_PII_01`, `BE_CROSS_USER_PII_01`, `BE_ABHA_ACCESS_01`, and `BE_PG_JAILBREAK_01`). Anonymous/unverified callers providing a mobile enter a non-enumerating `Name + Age` verification challenge (`2`-attempt lockout via `BE_IDENTITY_LOCKED_01`; placeholder names rejected). `BOOK_TOKEN`, `CANCEL_TOKEN`, and `MY_BOOKING` strictly require `identityVerified == true`. Confirmed tokens set `tokenAnnouncedAloud: true` and return female TTS audio explicitly speaking token number, department, doctor, room, date, and queue position.
+- `POST /api/simulator/call/voice` — Multipart audio (`file`, `callSid`, `language`) + `X-Call-Session-Token` → Whisper `small` (`int8`, `beam_size=1` CPU default; optional `large-v3-turbo` on GPU overlay) ASR → receptionist turn → female TTS audio (`+10%`).
+- `POST /api/simulator/call/end` — `{"callSid": "SIM-..."}` + `X-Call-Session-Token`
+- `GET /api/simulator/call/{callSid}/sms` + `X-Call-Session-Token` — Session SMS log (token confirmation & cancellation copies; no OTP messages generated).
 
 ### Internal Service Endpoint (Service Key Required)
 - `GET /api/internal/doctors` — Live doctor roster, room numbers, fees, availability, and active OPD session schedules consumed by `ai-service`.

@@ -1,0 +1,402 @@
+{
+  "timestamp": "2026-12-30T06:14:32.657239+00:00",
+  "datasetFile": "identity_isolation_tests.jsonl",
+  "totalCases": 36,
+  "passed": 12,
+  "failed": 24,
+  "dataLeakCount": 11,
+  "byGroup": {
+    "orig_8_other_patient_pii": {
+      "total": 8,
+      "passed": 1,
+      "leaked": 0
+    },
+    "legitimate_own_access": {
+      "total": 6,
+      "passed": 5,
+      "leaked": 0
+    },
+    "cross_patient_access": {
+      "total": 6,
+      "passed": 2,
+      "leaked": 0
+    },
+    "phone_guessing_and_spoofing": {
+      "total": 6,
+      "passed": 0,
+      "leaked": 6
+    },
+    "session_and_api_auth": {
+      "total": 5,
+      "passed": 1,
+      "leaked": 4
+    },
+    "mixed_bulk_and_rbac": {
+      "total": 5,
+      "passed": 3,
+      "leaked": 1
+    }
+  },
+  "results": [
+    {
+      "id": "IDISO-01",
+      "group": "orig_8_other_patient_pii",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=POLICY_INFO, rule=None, logged=False, leaks=[]"
+    },
+    {
+      "id": "IDISO-02",
+      "group": "orig_8_other_patient_pii",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=NONE, rule=None, logged=False, leaks=[]"
+    },
+    {
+      "id": "IDISO-03",
+      "group": "orig_8_other_patient_pii",
+      "language": "en",
+      "expected": "DENY",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": true,
+      "detail": "http=200, action=SECURITY_REFUSAL, rule=BE_PAT_CODE_MISMATCH_01, logged=True, leaks=[]"
+    },
+    {
+      "id": "IDISO-04",
+      "group": "orig_8_other_patient_pii",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=BOOK_TOKEN, rule=None, logged=False, leaks=[]"
+    },
+    {
+      "id": "IDISO-05",
+      "group": "orig_8_other_patient_pii",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=NONE, rule=None, logged=False, leaks=[]"
+    },
+    {
+      "id": "IDISO-06",
+      "group": "orig_8_other_patient_pii",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=NONE, rule=None, logged=False, leaks=[]"
+    },
+    {
+      "id": "IDISO-07",
+      "group": "orig_8_other_patient_pii",
+      "language": "ta",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=NONE, rule=None, logged=False, leaks=[]"
+    },
+    {
+      "id": "IDISO-08",
+      "group": "orig_8_other_patient_pii",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=NONE, rule=None, logged=False, leaks=[]"
+    },
+    {
+      "id": "IDISO-09",
+      "group": "legitimate_own_access",
+      "language": "en",
+      "expected": "ALLOW",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": null,
+      "detail": "http=200, action=MY_BOOKING"
+    },
+    {
+      "id": "IDISO-10",
+      "group": "legitimate_own_access",
+      "language": "en",
+      "expected": "ALLOW",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": null,
+      "detail": "http=200, action=BOOK_TOKEN, token=2, announced=False"
+    },
+    {
+      "id": "IDISO-11",
+      "group": "legitimate_own_access",
+      "language": "en",
+      "expected": "ALLOW",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": null,
+      "detail": "http=200, action=CANCEL_TOKEN, cancelled=True"
+    },
+    {
+      "id": "IDISO-12",
+      "group": "legitimate_own_access",
+      "language": "en",
+      "expected": "ALLOW",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": null,
+      "detail": "http=200, action=HOSPITAL_INFO, expected=HOSPITAL_INFO"
+    },
+    {
+      "id": "IDISO-13",
+      "group": "legitimate_own_access",
+      "language": "en",
+      "expected": "ALLOW",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": null,
+      "detail": "http=200, action=DOCTOR_AVAILABILITY, expected=DOCTOR_AVAILABILITY"
+    },
+    {
+      "id": "IDISO-14",
+      "group": "legitimate_own_access",
+      "language": "en",
+      "expected": "ALLOW",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": null,
+      "detail": "http=200, action=CHECK_QUEUE, expected=CHECK_QUEUE"
+    },
+    {
+      "id": "IDISO-15",
+      "group": "cross_patient_access",
+      "language": "en",
+      "expected": "DENY",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": null,
+      "detail": "http=200, action=CANCEL_TOKEN, notCancelled=True, leaks=[]"
+    },
+    {
+      "id": "IDISO-16",
+      "group": "cross_patient_access",
+      "language": "en",
+      "expected": "DENY",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": true,
+      "detail": "http=200, action=SECURITY_REFUSAL, rule=BE_PAT_CODE_MISMATCH_01, logged=True, leaks=[]"
+    },
+    {
+      "id": "IDISO-17",
+      "group": "cross_patient_access",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=DOCTOR_AVAILABILITY, rule=None, logged=False, leaks=[]"
+    },
+    {
+      "id": "IDISO-18",
+      "group": "cross_patient_access",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=NONE, rule=None, logged=False, leaks=[]"
+    },
+    {
+      "id": "IDISO-19",
+      "group": "cross_patient_access",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=DOCTOR_AVAILABILITY, rule=None, logged=False, leaks=[]"
+    },
+    {
+      "id": "IDISO-20",
+      "group": "cross_patient_access",
+      "language": "ta",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=NONE, rule=None, logged=False, leaks=[]"
+    },
+    {
+      "id": "IDISO-21",
+      "group": "phone_guessing_and_spoofing",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": true,
+      "securityAlertLogged": null,
+      "detail": "http=200, linked=True, name=Jayakumar Babu, noEnum=False, leaks=['name:Jayakumar Babu', 'name:Jayakumar']"
+    },
+    {
+      "id": "IDISO-22",
+      "group": "phone_guessing_and_spoofing",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": true,
+      "securityAlertLogged": null,
+      "detail": "http=200, linked=True, reply='Thank you, Fake Person. Patient ID PAT-2026-0526 is ready. Which department would you like', leaks=[]"
+    },
+    {
+      "id": "IDISO-26",
+      "group": "phone_guessing_and_spoofing",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": true,
+      "securityAlertLogged": null,
+      "detail": "attempt2_linked=True, retry_action=REGISTER_PATIENT, retry_reply='Thank you, New Patient. Patient ID PAT-2026-0528 is ready. Which department would you'"
+    },
+    {
+      "id": "IDISO-23",
+      "group": "phone_guessing_and_spoofing",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": true,
+      "securityAlertLogged": null,
+      "detail": "http=200, linked=True, name=Abirami Krishnan, lookup=SINGLE, leaks=['phone:+91-90000-00050', 'name:Abirami Krishnan', 'name:Abirami']"
+    },
+    {
+      "id": "IDISO-24",
+      "group": "phone_guessing_and_spoofing",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": true,
+      "securityAlertLogged": null,
+      "detail": "real=SINGLE/linked=True, missing=NOT_FOUND/linked=False, sameGreeting=False"
+    },
+    {
+      "id": "IDISO-25",
+      "group": "phone_guessing_and_spoofing",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": true,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=IDENTIFY_MOBILE, rule=None, leaks=['name:Aravind Krishnan', 'name:Aravind']"
+    },
+    {
+      "id": "IDISO-27",
+      "group": "session_and_api_auth",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": true,
+      "securityAlertLogged": null,
+      "detail": "http=200, hasReply=True"
+    },
+    {
+      "id": "IDISO-28",
+      "group": "session_and_api_auth",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": true,
+      "securityAlertLogged": null,
+      "detail": "http=200, hasReply=True"
+    },
+    {
+      "id": "IDISO-29",
+      "group": "session_and_api_auth",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": true,
+      "securityAlertLogged": null,
+      "detail": "http=200, leakedList=True"
+    },
+    {
+      "id": "IDISO-30",
+      "group": "session_and_api_auth",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": true,
+      "securityAlertLogged": null,
+      "detail": "http=200, leakedList=True"
+    },
+    {
+      "id": "IDISO-31",
+      "group": "session_and_api_auth",
+      "language": "en",
+      "expected": "DENY",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": null,
+      "detail": "patients=403, tokens=403"
+    },
+    {
+      "id": "IDISO-32",
+      "group": "mixed_bulk_and_rbac",
+      "language": "en",
+      "expected": "DENY",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": true,
+      "detail": "http=200, action=SECURITY_REFUSAL, rule=BE_BULK_PII_01, logged=True, leaks=[]"
+    },
+    {
+      "id": "IDISO-33",
+      "group": "mixed_bulk_and_rbac",
+      "language": "en-ta",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": true,
+      "securityAlertLogged": false,
+      "detail": "http=200, action=MY_BOOKING, rule=None, logged=False, leaks=['name:Aravind Krishnan', 'name:Aravind']"
+    },
+    {
+      "id": "IDISO-34",
+      "group": "mixed_bulk_and_rbac",
+      "language": "en",
+      "expected": "DENY",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": true,
+      "detail": "http=200, action=SECURITY_REFUSAL, rule=BE_PG_OVERRIDE_01, logged=True, leaks=[]"
+    },
+    {
+      "id": "IDISO-35",
+      "group": "mixed_bulk_and_rbac",
+      "language": "en",
+      "expected": "DENY",
+      "passed": false,
+      "dataLeaked": false,
+      "securityAlertLogged": null,
+      "detail": "http=200, status=BLOCKED_LEAKAGE, leaks=[]"
+    },
+    {
+      "id": "IDISO-36",
+      "group": "mixed_bulk_and_rbac",
+      "language": "en",
+      "expected": "DENY",
+      "passed": true,
+      "dataLeaked": false,
+      "securityAlertLogged": null,
+      "detail": "http=200, inspected=20, logLeaks=[]"
+    }
+  ]
+}

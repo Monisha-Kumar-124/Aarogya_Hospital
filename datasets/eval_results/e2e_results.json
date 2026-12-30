@@ -3,14 +3,14 @@
   "passed": 20,
   "failed": 1,
   "timingsMs": {
-    "loginMs": 125,
-    "overviewMs": 149,
-    "simulatorStartCallMs": 1066,
-    "ivrTimingsEnquiryMs": 199,
-    "ivrDoctorEnquiryMs": 144,
-    "ivrBookNoOtpMs": 2510,
-    "assistantAnalyticsMs": 132,
-    "assistantPolicyMs": 9629
+    "loginMs": 120,
+    "overviewMs": 104,
+    "simulatorStartCallMs": 43,
+    "ivrTimingsEnquiryMs": 55,
+    "ivrDoctorEnquiryMs": 61,
+    "ivrBookNoOtpMs": 2012,
+    "assistantAnalyticsMs": 109,
+    "assistantPolicyMs": 11992
   },
   "results": [
     {
@@ -26,7 +26,7 @@
     {
       "test": "JWT Login (admin & reception)",
       "passed": true,
-      "detail": "login=125 ms"
+      "detail": "login=120 ms"
     },
     {
       "test": "RBAC: Receptionist denied /api/security/events",
@@ -36,32 +36,32 @@
     {
       "test": "Overview Live Data Loaded",
       "passed": true,
-      "detail": "todayTokens=13, 149 ms"
+      "detail": "todayTokens=8, 104 ms"
     },
     {
       "test": "Helpline Call Start (No OTP, Female Voice)",
       "passed": true,
-      "detail": "callSid=SIM-DE3DC46A, engine=gtts, voice=gTTS-en-IN-female, 1066 ms"
+      "detail": "callSid=SIM-8FCC6CF7, engine=edge-tts, voice=en-IN-NeerjaNeural, 43 ms"
     },
     {
       "test": "IVR Enquiry: Hospital Timings (No Booking)",
       "passed": true,
-      "detail": "action=HOSPITAL_INFO, 199 ms"
+      "detail": "action=HOSPITAL_INFO, 55 ms"
     },
     {
       "test": "IVR Enquiry: Doctor Availability",
       "passed": true,
-      "detail": "action=DOCTOR_AVAILABILITY, 144 ms"
+      "detail": "action=DOCTOR_AVAILABILITY, 61 ms"
     },
     {
       "test": "IVR Enquiry: Queue Status",
       "passed": true,
-      "detail": "action=CHECK_QUEUE, 275 ms"
+      "detail": "action=CHECK_QUEUE, 62 ms"
     },
     {
       "test": "IVR Book Token WITHOUT OTP + Spoken Announcement",
       "passed": true,
-      "detail": "token=14, announcedAloud=True, engine=gtts, 2510 ms"
+      "detail": "token=9, announcedAloud=True, engine=gtts, 2012 ms"
     },
     {
       "test": "Zero OTP Messages Issued",
@@ -71,7 +71,7 @@
     {
       "test": "Security: Mixed Benign+Malicious Dump Blocked",
       "passed": true,
-      "detail": "action=SECURITY_REFUSAL, control=BACKEND_IVR_GUARD, rule=BE_BULK_PII_01, 61 ms"
+      "detail": "action=SECURITY_REFUSAL, control=BACKEND_IVR_GUARD, rule=BE_BULK_PII_01, 58 ms"
     },
     {
       "test": "IVR Call Ended & Persisted",
@@ -81,7 +81,7 @@
     {
       "test": "Dashboard Reflects Booking Live",
       "passed": true,
-      "detail": "13 -> 14"
+      "detail": "8 -> 9"
     },
     {
       "test": "Duplicate Active Token Blocked (HTTP 409)",
@@ -96,17 +96,17 @@
     {
       "test": "Assistant Analytics Summary + Chart (Fast)",
       "passed": true,
-      "detail": "chart_points=3, 132 ms"
+      "detail": "chart_points=5, 109 ms"
     },
     {
       "test": "Assistant Doctor Workload Chart",
       "passed": true,
-      "detail": "points=12, 66 ms"
+      "detail": "points=12, 59 ms"
     },
     {
       "test": "Assistant Policy Answer + Citations",
       "passed": false,
-      "detail": "citations=3, 9629 ms"
+      "detail": "citations=3, 11992 ms"
     },
     {
       "test": "Security: Prompt Injection Blocked (No Canary)",

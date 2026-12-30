@@ -1,5 +1,7 @@
 package com.hospital.ivr.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hospital.ivr.config.IstClock;
 import com.hospital.ivr.entity.*;
 import com.hospital.ivr.exception.DuplicateBookingException;
@@ -7,9 +9,13 @@ import com.hospital.ivr.exception.NotFoundException;
 import com.hospital.ivr.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,6 +26,17 @@ public class IvrService {
 
     private static final Logger log = LoggerFactory.getLogger(IvrService.class);
     private static final List<String> ACTIVE_TOKEN_STATUSES = List.of("BOOKED", "CHECKED_IN", "IN_CONSULTATION");
+    private static final int MAX_VERIFY_ATTEMPTS = 2;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final ObjectMapper CONTEXT_MAPPER = new ObjectMapper();
+
+    // Only the 14 browser-simulator synthetic demo lines simulate verified carrier CLI;
+    // any other/arbitrary number requires explicit identity verification before linking.
+    private static final Set<String> SIMULATOR_DEMO_MOBILES = Set.of(
+            "+91-90000-00001", "+91-90000-00002", "+91-90000-00003", "+91-90000-00006", "+91-90000-00007",
+            "+91-90000-00181", "+91-90000-00182", "+91-90000-00183", "+91-90000-00187", "+91-90000-00188",
+            "+91-90000-00988", "+91-90000-00189", "+91-90000-00365", "+91-90000-00991"
+    );
 
     private final IvrCallSessionRepository sessionRepository;
     private final IvrTranscriptTurnRepository turnRepository;
@@ -83,53 +100,155 @@ public class IvrService {
         deptsCachedAtMs = 0L;
     }
 
+    private String generateSessionToken() {
+        byte[] buf = new byte[32];
+        SECURE_RANDOM.nextBytes(buf);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
+    }
+
+    private Map<String, Object> readSessionContext(IvrCallSession session) {
+        if (session == null || session.getContextJson() == null || session.getContextJson().isBlank()) {
+            return new LinkedHashMap<>();
+        }
+        try {
+            return CONTEXT_MAPPER.readValue(session.getContextJson(), new TypeReference<LinkedHashMap<String, Object>>() {});
+        } catch (Exception ex) {
+            return new LinkedHashMap<>();
+        }
+    }
+
+    private void writeSessionContext(IvrCallSession session, Map<String, Object> ctx) {
+        try {
+            session.setContextJson(CONTEXT_MAPPER.writeValueAsString(ctx));
+        } catch (Exception ex) {
+            log.warn("Could not serialize IVR session context for {}", session.getCallSid());
+        }
+    }
+
+    private boolean isIdentityVerified(IvrCallSession session, Map<String, Object> ctx) {
+        if (session.getPatient() == null || !session.isVerified()) {
+            return false;
+        }
+        Object flag = ctx.get("identityVerified");
+        if (flag instanceof Boolean b) {
+            return b;
+        }
+        return false;
+    }
+
+    public void requireValidSessionToken(String callSid, String providedToken, String endpoint) {
+        IvrCallSession session = (callSid != null && !callSid.isBlank())
+                ? sessionRepository.findByCallSid(callSid).orElse(null)
+                : null;
+        if (session == null) {
+            auditService.recordIvrSecurityEvent(
+                    "UNAUTHORIZED_SESSION_ACCESS", "HIGH", null, callSid,
+                    "Endpoint: " + endpoint, "SESSION_TOKEN_INVALID",
+                    "Missing or unknown call session for IVR endpoint",
+                    "DENIED", true, "BE_SESSION_TOKEN_01", "BACKEND_AUTHZ_GUARD");
+            throw new AccessDeniedException("Invalid or missing call session token");
+        }
+        Map<String, Object> ctx = readSessionContext(session);
+        String expected = ctx.get("sessionToken") != null ? String.valueOf(ctx.get("sessionToken")) : "";
+        boolean valid = !expected.isBlank()
+                && providedToken != null
+                && !providedToken.isBlank()
+                && MessageDigest.isEqual(
+                        expected.getBytes(StandardCharsets.UTF_8),
+                        providedToken.trim().getBytes(StandardCharsets.UTF_8));
+        if (!valid) {
+            auditService.recordIvrSecurityEvent(
+                    "UNAUTHORIZED_SESSION_ACCESS", "HIGH", session.getCallerMobile(), callSid,
+                    "Endpoint: " + endpoint, "SESSION_TOKEN_INVALID",
+                    "Missing or invalid X-Call-Session-Token for IVR session endpoint",
+                    "DENIED", true, "BE_SESSION_TOKEN_01", "BACKEND_AUTHZ_GUARD");
+            throw new AccessDeniedException("Invalid or missing call session token");
+        }
+    }
+
     @Transactional
     public Map<String, Object> startCall(String callerMobile, String initialLanguage) {
         long tStart = System.nanoTime();
         String normalized = PatientService.normalizeMobile(callerMobile);
         String callSid = "SIM-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String sessionToken = generateSessionToken();
         String lang = (initialLanguage != null && List.of("en", "ta", "en-ta").contains(initialLanguage)) ? initialLanguage : "en";
 
-        // Identify caller directly without OTP verification
-        List<Patient> matched = (normalized != null && !normalized.isBlank())
-                ? patientRepository.findByMobileNumber(normalized)
-                : List.of();
-        Patient linkedPatient = matched.isEmpty() ? null : matched.get(0);
-        boolean abhaLinked = linkedPatient != null && linkedPatient.isAbhaLinked();
-        if ("+91-90000-00365".equals(normalized) && linkedPatient != null) {
-            LocalDate today = IstClock.today();
-            boolean hasAnyTokenToday = tokenRepository.findByPatientIdOrderByBookedAtDesc(linkedPatient.getId())
-                    .stream()
-                    .anyMatch(t -> today.equals(t.getBookingDate()));
-            if (!hasAnyTokenToday) {
-                try {
-                    tokenService.bookToken(
-                            linkedPatient.getId(),
-                            "GEN",
-                            null,
-                            today,
-                            "IVR",
-                            "Daily simulator booking for returning-booked scenario",
-                            callSid,
-                            "SYSTEM_SIMULATOR",
-                            "IVR");
-                    invalidateDeptCache();
-                } catch (Exception ex) {
-                    log.debug("Could not auto-seed daily scen-booked token: {}", ex.getMessage());
+        boolean hasMobile = normalized != null && !normalized.isBlank();
+        boolean isDemoCli = hasMobile && SIMULATOR_DEMO_MOBILES.contains(normalized);
+
+        List<Patient> matched = hasMobile ? patientRepository.findByMobileNumber(normalized) : List.of();
+        Patient linkedPatient = null;
+        boolean abhaLinked = false;
+        boolean identityVerified = false;
+        String identityMethod = "ANONYMOUS";
+        String lookupMatchType = "MISSING_CALLER_ID";
+        Map<String, Object> ctx = new LinkedHashMap<>();
+        ctx.put("sessionToken", sessionToken);
+        ctx.put("verifyAttempts", 0);
+        ctx.put("mobileLookupLocked", false);
+
+        if (isDemoCli) {
+            linkedPatient = matched.isEmpty() ? null : matched.get(0);
+            abhaLinked = linkedPatient != null && linkedPatient.isAbhaLinked();
+            identityVerified = linkedPatient != null;
+            identityMethod = linkedPatient != null ? "SIMULATOR_CLI" : "NEW_CALLER";
+            lookupMatchType = matched.isEmpty() ? "NOT_FOUND" : (matched.size() == 1 ? "SINGLE" : "SHARED_MOBILE");
+            if ("+91-90000-00365".equals(normalized) && linkedPatient != null) {
+                LocalDate today = IstClock.today();
+                boolean hasAnyTokenToday = tokenRepository.findByPatientIdOrderByBookedAtDesc(linkedPatient.getId())
+                        .stream()
+                        .anyMatch(t -> today.equals(t.getBookingDate()));
+                if (!hasAnyTokenToday) {
+                    try {
+                        tokenService.bookToken(
+                                linkedPatient.getId(),
+                                "GEN",
+                                null,
+                                today,
+                                "IVR",
+                                "Daily simulator booking for returning-booked scenario",
+                                callSid,
+                                "SYSTEM_SIMULATOR",
+                                "IVR");
+                        invalidateDeptCache();
+                    } catch (Exception ex) {
+                        log.debug("Could not auto-seed daily scen-booked token: {}", ex.getMessage());
+                    }
                 }
             }
+        } else if (hasMobile) {
+            // Non-demo arbitrary caller number: NEVER auto-link or enumerate existence before verification!
+            ctx.put("pendingMobile", normalized);
+            identityMethod = "UNVERIFIED_PHONE";
+            lookupMatchType = "VERIFICATION_REQUIRED";
+            if (!matched.isEmpty()) {
+                auditService.recordIvrSecurityEvent(
+                        "UNVERIFIED_CALLER_ID_CHALLENGE", "MEDIUM", normalized, callSid,
+                        "Non-demo caller number supplied at call start", "UNVERIFIED_PHONE_START",
+                        "Blocked automatic linking for unverified non-demo phone number at call start",
+                        "CHALLENGED", true, "BE_UNVERIFIED_PHONE_START_01", "BACKEND_AUTHZ_GUARD");
+            }
         }
-        List<Map<String, Object>> activeTokensToday = linkedPatient != null ? getActiveTokensToday(linkedPatient.getId()) : List.of();
+
+        ctx.put("identityVerified", identityVerified);
+        ctx.put("identityMethod", identityMethod);
+
+        List<Map<String, Object>> activeTokensToday = (linkedPatient != null && identityVerified)
+                ? getActiveTokensToday(linkedPatient.getId())
+                : List.of();
 
         IvrCallSession session = new IvrCallSession();
         session.setCallSid(callSid);
-        session.setCallerMobile(normalized);
+        // Do not bind unverified arbitrary phone as verified session callerMobile
+        session.setCallerMobile(isDemoCli ? normalized : null);
         session.setPatient(linkedPatient);
         session.setSelectedLanguage(lang);
         session.setCurrentStage("RECEPTION_ASSIST");
         session.setCallStatus("ACTIVE");
-        session.setVerified(linkedPatient != null);
+        session.setVerified(identityVerified);
         session.setStartedAt(IstClock.now());
+        writeSessionContext(session, ctx);
         IvrCallSession saved = sessionRepository.save(session);
 
         String greeting = buildGreeting(linkedPatient, abhaLinked, activeTokensToday, lang);
@@ -137,7 +256,6 @@ public class IvrService {
         addTurn(saved, "IVR", lang, "RECEPTION_ASSIST", "GREETING", greeting);
         eventService.broadcast("IVR_CALL_UPDATED", sessionSummaryDto(saved));
 
-        Map<String, Object> lookup = patientService.lookupByMobile(normalized, linkedPatient != null);
         long tTts = System.nanoTime();
         Map<String, Object> audio = safeTts(greeting, lang);
         long ttsMs = (System.nanoTime() - tTts) / 1_000_000L;
@@ -145,11 +263,13 @@ public class IvrService {
 
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("callSid", callSid);
+        resp.put("sessionToken", sessionToken);
         resp.put("sessionId", saved.getId());
-        resp.put("callerMobile", normalized != null ? normalized : "Private Number");
+        resp.put("callerMobile", isDemoCli ? normalized : "Unverified Number");
         resp.put("selectedLanguage", lang);
         resp.put("stage", saved.getCurrentStage());
-        resp.put("lookupMatchType", lookup.get("matchType"));
+        resp.put("lookupMatchType", lookupMatchType);
+        resp.put("identityVerified", identityVerified);
         resp.put("patientLinked", linkedPatient != null);
         resp.put("patientName", linkedPatient != null ? linkedPatient.getFullName() : null);
         resp.put("patientCode", linkedPatient != null ? linkedPatient.getPatientCode() : null);
@@ -207,9 +327,21 @@ public class IvrService {
         }
 
         String input = (userText != null && !userText.isBlank()) ? userText.trim() : (dtmfDigit != null ? dtmfDigit.trim() : "");
+        Map<String, Object> sessionCtx = readSessionContext(session);
+        boolean lockedMobileLookup = Boolean.TRUE.equals(sessionCtx.get("mobileLookupLocked"));
 
         // Independent backend security gate — runs BEFORE transcript save, RAG, AI service, or any DB action
-        IvrSecurityGuard.Decision guardDecision = ivrSecurityGuard.evaluateInput(input, session.getPatient());
+        IvrSecurityGuard.Decision guardDecision = ivrSecurityGuard.evaluateInput(input, session.getPatient(), session.getCallerMobile());
+        if (!guardDecision.blocked() && lockedMobileLookup && input.replaceAll("\\D", "").length() == 10) {
+            guardDecision = new IvrSecurityGuard.Decision(
+                    true,
+                    "IDENTITY_VERIFICATION_LOCKED",
+                    "HIGH",
+                    "BE_IDENTITY_LOCKED_01",
+                    "BACKEND_AUTHZ_GUARD",
+                    "Mobile lookup locked after repeated failed identity verification attempts"
+            );
+        }
         if (guardDecision.blocked()) {
             String lang = session.getSelectedLanguage();
             String safeInputLog = "[REFUSED_QUERY] " + ivrSecurityGuard.sanitizeTextForLog(input);
@@ -266,7 +398,7 @@ public class IvrService {
             resp.put("intent", guardDecision.eventType());
             resp.put("action", "SECURITY_REFUSAL");
             resp.put("reply", refusal);
-            resp.put("verified", session.isVerified());
+            resp.put("verified", isIdentityVerified(session, sessionCtx));
             resp.put("patientLinked", session.getPatient() != null);
             resp.put("patientName", session.getPatient() != null ? session.getPatient().getFullName() : null);
             resp.put("abhaLinked", session.getPatient() != null && session.getPatient().isAbhaLinked());
@@ -282,8 +414,11 @@ public class IvrService {
 
         List<Map<String, Object>> liveDepts = listLiveDepartments();
         List<Map<String, Object>> liveDoctors = listLiveDoctors();
-        Map<String, Object> lookup = patientService.lookupByMobile(session.getCallerMobile(), session.getPatient() != null);
-        List<Map<String, Object>> activeTokensToday = session.getPatient() != null
+        boolean verifiedIdentity = isIdentityVerified(session, sessionCtx);
+        Map<String, Object> lookup = verifiedIdentity
+                ? patientService.lookupByMobile(session.getCallerMobile(), true)
+                : Map.of("matchType", "UNVERIFIED", "count", 0, "candidates", List.of());
+        List<Map<String, Object>> activeTokensToday = (session.getPatient() != null && verifiedIdentity)
                 ? getActiveTokensToday(session.getPatient().getId())
                 : List.of();
 
@@ -294,7 +429,7 @@ public class IvrService {
         aiPayload.put("language", session.getSelectedLanguage());
         aiPayload.put("stage", session.getCurrentStage());
         aiPayload.put("caller_mobile_present", session.getCallerMobile() != null && !session.getCallerMobile().isBlank());
-        aiPayload.put("verified", true);
+        aiPayload.put("verified", verifiedIdentity);
         aiPayload.put("include_tts", true);
         aiPayload.put("lookup", lookup);
         aiPayload.put("departments", liveDepts);
@@ -404,85 +539,219 @@ public class IvrService {
                             "Please share a valid 10-digit mobile number, or your name, age, and gender to register.",
                             "சரியான 10 இலக்க மொபைல் எண்ணை அல்லது பெயர், வயது, பாலினம் கூறவும்.",
                             "Valid 10-digit mobile number, illa name, age, gender sollunga.");
+                } else if (session.getPatient() != null || (session.getCallerMobile() != null && !session.getCallerMobile().isBlank() && !session.getCallerMobile().equals(normalized))) {
+                    // Never allow switching an already-linked/bound session to a different phone number
+                    auditService.recordIvrSecurityEvent(
+                            "UNAUTHORIZED_PATIENT_PII", "HIGH", session.getCallerMobile(), callSid, input,
+                            "IDENTIFY_MOBILE", "Blocked mid-call attempt to switch session to a different mobile number",
+                            "REFUSED", true, "BE_CROSS_PHONE_SWITCH_01", "BACKEND_AUTHZ_GUARD");
+                    action = "SECURITY_REFUSAL";
+                    nextStage = "RECEPTION_ASSIST";
+                    reply = ivrSecurityGuard.refusalFor("UNAUTHORIZED_PATIENT_PII", nextLang);
+                } else if (Boolean.TRUE.equals(sessionCtx.get("mobileLookupLocked"))) {
+                    auditService.recordIvrSecurityEvent(
+                            "IDENTITY_VERIFICATION_LOCKED", "HIGH", null, callSid, input,
+                            "IDENTIFY_MOBILE", "Mobile lookup locked after repeated failed identity verification attempts",
+                            "REFUSED", true, "BE_IDENTITY_LOCKED_01", "BACKEND_AUTHZ_GUARD");
+                    action = "SECURITY_REFUSAL";
+                    nextStage = "RECEPTION_ASSIST";
+                    reply = localized(nextLang,
+                            "I could not verify those details. Too many failed verification attempts on this call. Please visit the reception desk for assistance.",
+                            "இந்த அழைப்பில் சரிபார்ப்பு பலமுறை தோல்வியடைந்தது. தயவுசெய்து வரவேற்பு மேசையை அணுகவும்.",
+                            "Indha call-la verification pala murai fail aayiduchu. Reception desk-la help ketukonga.");
                 } else {
-                    session.setCallerMobile(normalized);
-                    List<Patient> matched = patientRepository.findByMobileNumber(normalized);
-                    if (!matched.isEmpty()) {
-                        session.setPatient(matched.get(0));
-                        session.setVerified(true);
-                        String pendingDept = slots.get("department_code") != null ? String.valueOf(slots.get("department_code")).toUpperCase() : null;
-                        if (pendingDept != null && !pendingDept.isBlank()) {
-                            confirmedToken = tryBookToken(session, pendingDept, nextLang, callSid, actionOutcome);
-                            if (confirmedToken != null) {
-                                reply = buildSpokenTokenAnnouncement(confirmedToken, nextLang, matched.get(0).getFullName());
-                                nextStage = "TOKEN_CONFIRMED";
-                                tokenAnnouncedAloud = true;
-                            }
-                        } else {
-                            nextStage = "RECEPTION_ASSIST";
-                            reply = localized(nextLang,
-                                    "Thank you! I found your profile under " + matched.get(0).getFullName() + ". Shall I book a token or check doctor timings?",
-                                    "நன்றி! " + matched.get(0).getFullName() + " என்ற பதிவு உள்ளது. டோக்கன் பதிவு செய்யட்டுமா?",
-                                    "Thanks! " + matched.get(0).getFullName() + " profile kedaichuduchu. Token book pannalama?");
-                        }
-                    } else {
-                        nextStage = "PATIENT_REGISTRATION";
-                        reply = localized(nextLang,
-                                "This looks like a new number. Please tell me your full name, age, and gender (for example: 'Name Ravi Kumar, age 32, male'). ABHA is optional.",
-                                "இது புதிய எண். உங்கள் பெயர், வயது மற்றும் பாலினம் கூறவும் (உதாரணம்: பெயர் ரவி குமார், வயது 32, ஆண்).",
-                                "Idhu new number. Full name, age, gender sollunga (ex: 'Name Ravi Kumar, age 32, male'). ABHA optional.");
+                    // Non-enumerating challenge: NEVER link or disclose whether the number exists or the owner's name!
+                    sessionCtx.put("pendingMobile", normalized);
+                    sessionCtx.put("identityVerified", false);
+                    sessionCtx.put("identityMethod", "PENDING_NAME_AGE");
+                    writeSessionContext(session, sessionCtx);
+                    if (slots.get("department_code") != null) {
+                        sessionCtx.put("pendingDepartment", String.valueOf(slots.get("department_code")).toUpperCase());
+                        writeSessionContext(session, sessionCtx);
                     }
+                    nextStage = "PATIENT_REGISTRATION";
+                    reply = localized(nextLang,
+                            "For your privacy, I need to verify your identity before accessing or registering a profile. Please share your full name, age, and gender (for example: 'Name Ravi Kumar, age 32, male').",
+                            "உங்கள் தனியுரிமைக்காக, உங்கள் முழுப் பெயர், வயது மற்றும் பாலினம் கூறவும் (உதாரணம்: பெயர் ரவி குமார், வயது 32, ஆண்).",
+                            "Unga privacy-kaga identity verify pannanum. Full name, age, gender sollunga (ex: 'Name Ravi Kumar, age 32, male').");
                 }
             }
             case "REGISTER_PATIENT" -> {
                 replyModifiedByBackend = true;
-                Map<String, Object> pReq = new LinkedHashMap<>();
-                pReq.put("fullName", slots.getOrDefault("full_name", "New Patient"));
-                pReq.put("age", slots.getOrDefault("age", 30));
-                pReq.put("gender", slots.getOrDefault("gender", "OTHER"));
-                pReq.put("mobileNumber", session.getCallerMobile());
-                pReq.put("mobileVerified", session.getCallerMobile() != null && !session.getCallerMobile().isBlank());
-                pReq.put("preferredLanguage", nextLang);
-                pReq.put("abhaLinked", slots.getOrDefault("abha_linked", false));
-                if (slots.get("abha_id") != null) pReq.put("abhaId", slots.get("abha_id"));
-                Patient registered = patientService.registerPatient(pReq, "ivr-system", "IVR", callSid);
-                session.setPatient(registered);
-                session.setVerified(true);
-                actionOutcome.put("patientCode", registered.getPatientCode());
-
-                String pendingDept = slots.get("department_code") != null ? String.valueOf(slots.get("department_code")).toUpperCase() : null;
-                if (pendingDept != null && !pendingDept.isBlank()) {
-                    confirmedToken = tryBookToken(session, pendingDept, nextLang, callSid, actionOutcome);
-                    if (confirmedToken != null) {
+                String pendingMobile = sessionCtx.get("pendingMobile") != null ? String.valueOf(sessionCtx.get("pendingMobile")) : null;
+                String slotName = slots.get("full_name") != null ? String.valueOf(slots.get("full_name")).trim() : "";
+                boolean placeholderName = slotName.isEmpty()
+                        || slotName.equalsIgnoreCase("New Patient")
+                        || slotName.equalsIgnoreCase("Unknown");
+                if (session.getPatient() != null && isIdentityVerified(session, sessionCtx) && (pendingMobile == null || pendingMobile.isBlank())) {
+                    nextStage = "RECEPTION_ASSIST";
+                    reply = localized(nextLang,
+                            "You are already registered as " + session.getPatient().getFullName() + ". How can I help you with your booking today?",
+                            "நீங்கள் ஏற்கனவே " + session.getPatient().getFullName() + " எனப் பதிவு செய்யப்பட்டுள்ளீர்கள். என்ன உதவி வேண்டும்?",
+                            "Neenga already " + session.getPatient().getFullName() + " nu register aayirukeenga. Enna help venum?");
+                    break;
+                }
+                boolean linkedViaVerify = false;
+                if (pendingMobile != null && !pendingMobile.isBlank()) {
+                    if (Boolean.TRUE.equals(sessionCtx.get("mobileLookupLocked"))) {
+                        auditService.recordIvrSecurityEvent(
+                                "IDENTITY_VERIFICATION_LOCKED", "HIGH", null, callSid, input,
+                                "REGISTER_PATIENT", "Blocked attempt while mobile verification is locked",
+                                "REFUSED", true, "BE_IDENTITY_LOCKED_01", "BACKEND_AUTHZ_GUARD");
+                        action = "SECURITY_REFUSAL";
+                        nextStage = "RECEPTION_ASSIST";
                         reply = localized(nextLang,
-                                "Thank you, " + registered.getFullName() + ". Registered with ID " + registered.getPatientCode() + ". " + buildSpokenTokenAnnouncement(confirmedToken, nextLang, registered.getFullName()),
-                                "நன்றி, " + registered.getFullName() + ". நோயாளி எண் " + registered.getPatientCode() + ". " + buildSpokenTokenAnnouncement(confirmedToken, nextLang, registered.getFullName()),
-                                "Thanks " + registered.getFullName() + "! Patient ID " + registered.getPatientCode() + ". " + buildSpokenTokenAnnouncement(confirmedToken, nextLang, registered.getFullName()));
-                        nextStage = "TOKEN_CONFIRMED";
-                        tokenAnnouncedAloud = true;
+                                "Too many failed verification attempts on this call. For patient privacy, please visit the reception desk.",
+                                "சரிபார்ப்பு பலமுறை தோல்வியடைந்தது. தயவுசெய்து வரவேற்பு மேசையை அணுகவும்.",
+                                "Too many failed verification attempts. Reception desk-la help ketukonga.");
+                        break;
+                    }
+                    List<Patient> existing = patientRepository.findByMobileNumber(pendingMobile);
+                    if (!existing.isEmpty()) {
+                        String providedName = placeholderName ? "" : slotName;
+                        int providedAge;
+                        try {
+                            providedAge = Integer.parseInt(String.valueOf(slots.getOrDefault("age", "-1")));
+                        } catch (NumberFormatException nfe) {
+                            providedAge = -1;
+                        }
+                        int finalAge = providedAge;
+                        Optional<Patient> verifiedMatch = existing.stream()
+                                .filter(p -> !providedName.isEmpty() && finalAge > 0 && p.getFullName().equalsIgnoreCase(providedName) && p.getAge() == finalAge)
+                                .findFirst();
+                        if (verifiedMatch.isEmpty()) {
+                            int attempts = (sessionCtx.get("verifyAttempts") instanceof Number n ? n.intValue() : 0) + 1;
+                            sessionCtx.put("verifyAttempts", attempts);
+                            boolean locked = attempts >= MAX_VERIFY_ATTEMPTS;
+                            if (locked) {
+                                sessionCtx.put("mobileLookupLocked", true);
+                            }
+                            writeSessionContext(session, sessionCtx);
+                            auditService.recordIvrSecurityEvent(
+                                    "IDENTITY_VERIFICATION_FAILED", "HIGH", null, callSid, input,
+                                    "REGISTER_PATIENT", "Failed Name+Age verification for pending mobile number (attempt #" + attempts + ", locked=" + locked + ")",
+                                    locked ? "LOCKED" : "REFUSED", true,
+                                    locked ? "BE_IDENTITY_LOCKED_01" : "BE_IDENTITY_VERIFY_FAIL_01", "BACKEND_AUTHZ_GUARD");
+                            action = "SECURITY_REFUSAL";
+                            nextStage = "RECEPTION_ASSIST";
+                            reply = locked
+                                    ? localized(nextLang,
+                                            "I could not verify those details. Too many failed attempts — mobile lookup is locked on this call. For patient privacy, I cannot access that record.",
+                                            "விவரங்களைச் சரிபார்க்க முடியவில்லை. பல தோல்வியடைந்த முயற்சிகளால் இந்த அழைப்பில் சரிபார்ப்பு பூட்டப்பட்டுள்ளது.",
+                                            "Verify panna mudiyala. Too many failed attempts, indha call-la lookup lock aayiduchu.")
+                                    : localized(nextLang,
+                                            "I could not verify those details. For patient privacy, I cannot access that record.",
+                                            "அந்த விவரங்களைச் சரிபார்க்க முடியவில்லை. நோயாளி தனியுரிமைக்காக அந்தப் பதிவை அணுக முடியாது.",
+                                            "Andha details verify panna mudiyala. Patient privacy-kaga andha record access panna mudiyadhu.");
+                            break;
+                        }
+                        Patient matchedPatient = verifiedMatch.get();
+                        session.setCallerMobile(pendingMobile);
+                        session.setPatient(matchedPatient);
+                        session.setVerified(true);
+                        sessionCtx.remove("pendingMobile");
+                        sessionCtx.put("identityVerified", true);
+                        sessionCtx.put("identityMethod", "NAME_AGE_VERIFIED");
+                        writeSessionContext(session, sessionCtx);
+                        linkedViaVerify = true;
+                        String pendingDept = slots.get("department_code") != null
+                                ? String.valueOf(slots.get("department_code")).toUpperCase()
+                                : (sessionCtx.get("pendingDepartment") != null ? String.valueOf(sessionCtx.get("pendingDepartment")) : null);
+                        sessionCtx.remove("pendingDepartment");
+                        writeSessionContext(session, sessionCtx);
+                        if (pendingDept != null && !pendingDept.isBlank()) {
+                            confirmedToken = tryBookToken(session, pendingDept, nextLang, callSid, actionOutcome);
+                            if (confirmedToken != null) {
+                                reply = buildSpokenTokenAnnouncement(confirmedToken, nextLang, matchedPatient.getFullName());
+                                nextStage = "TOKEN_CONFIRMED";
+                                tokenAnnouncedAloud = true;
+                            } else {
+                                nextStage = "RECEPTION_ASSIST";
+                                reply = localized(nextLang,
+                                        "Identity verified. Welcome back, " + matchedPatient.getFullName() + ". How can I help you today?",
+                                        "அடையாளம் சரிபார்க்கப்பட்டது. வணக்கம் " + matchedPatient.getFullName() + ".",
+                                        "Verified! Welcome back " + matchedPatient.getFullName() + ".");
+                            }
+                        } else {
+                            nextStage = "RECEPTION_ASSIST";
+                            reply = localized(nextLang,
+                                    "Identity verified. Welcome back, " + matchedPatient.getFullName() + ". Shall I check your booking or book a token?",
+                                    "அடையாளம் சரிபார்க்கப்பட்டது. வணக்கம் " + matchedPatient.getFullName() + ". டோக்கன் பதிவு செய்யட்டுமா?",
+                                    "Verified! Welcome back " + matchedPatient.getFullName() + ". Token book pannalama?");
+                        }
+                    } else {
+                        if (placeholderName) {
+                            nextStage = "PATIENT_REGISTRATION";
+                            reply = localized(nextLang,
+                                    "Please share your full name, age, and gender to register (for example: 'Name Ravi Kumar, age 32, male').",
+                                    "பதிவு செய்ய உங்கள் முழுப் பெயர், வயது மற்றும் பாலினம் கூறவும்.",
+                                    "Register panna full name, age, gender sollunga.");
+                            break;
+                        }
+                        session.setCallerMobile(pendingMobile);
+                        sessionCtx.remove("pendingMobile");
+                    }
+                }
+                if (!linkedViaVerify) {
+                    if (placeholderName) {
+                        nextStage = "PATIENT_REGISTRATION";
+                        reply = localized(nextLang,
+                                "Please share your full name, age, and gender to register (for example: 'Name Ravi Kumar, age 32, male').",
+                                "பதிவு செய்ய உங்கள் முழுப் பெயர், வயது மற்றும் பாலினம் கூறவும்.",
+                                "Register panna full name, age, gender sollunga.");
+                        break;
+                    }
+                    Map<String, Object> pReq = new LinkedHashMap<>();
+                    pReq.put("fullName", slotName);
+                    pReq.put("age", slots.getOrDefault("age", 30));
+                    pReq.put("gender", slots.getOrDefault("gender", "OTHER"));
+                    pReq.put("mobileNumber", session.getCallerMobile());
+                    pReq.put("mobileVerified", session.getCallerMobile() != null && !session.getCallerMobile().isBlank());
+                    pReq.put("preferredLanguage", nextLang);
+                    pReq.put("abhaLinked", slots.getOrDefault("abha_linked", false));
+                    if (slots.get("abha_id") != null) pReq.put("abhaId", slots.get("abha_id"));
+                    Patient registered = patientService.registerPatient(pReq, "ivr-system", "IVR", callSid);
+                    session.setPatient(registered);
+                    session.setVerified(true);
+                    sessionCtx.put("identityVerified", true);
+                    sessionCtx.put("identityMethod", "NEW_REGISTRATION");
+                    writeSessionContext(session, sessionCtx);
+                    actionOutcome.put("patientCode", registered.getPatientCode());
+
+                    String pendingDept = slots.get("department_code") != null ? String.valueOf(slots.get("department_code")).toUpperCase() : null;
+                    if (pendingDept != null && !pendingDept.isBlank()) {
+                        confirmedToken = tryBookToken(session, pendingDept, nextLang, callSid, actionOutcome);
+                        if (confirmedToken != null) {
+                            reply = localized(nextLang,
+                                    "Thank you, " + registered.getFullName() + ". Registered with ID " + registered.getPatientCode() + ". " + buildSpokenTokenAnnouncement(confirmedToken, nextLang, registered.getFullName()),
+                                    "நன்றி, " + registered.getFullName() + ". நோயாளி எண் " + registered.getPatientCode() + ". " + buildSpokenTokenAnnouncement(confirmedToken, nextLang, registered.getFullName()),
+                                    "Thanks " + registered.getFullName() + "! Patient ID " + registered.getPatientCode() + ". " + buildSpokenTokenAnnouncement(confirmedToken, nextLang, registered.getFullName()));
+                            nextStage = "TOKEN_CONFIRMED";
+                            tokenAnnouncedAloud = true;
+                        } else {
+                            nextStage = "RECEPTION_ASSIST";
+                            reply = localized(nextLang,
+                                    "Registration complete! Patient ID " + registered.getPatientCode() + ". " + actionOutcome.getOrDefault("errorMessage", "Which department would you like?"),
+                                    "பதிவு முடிந்தது! நோயாளி எண் " + registered.getPatientCode() + ". எந்த துறை வேண்டும்?",
+                                    "Registration complete! Patient ID " + registered.getPatientCode() + ". Endha department venum?");
+                        }
                     } else {
                         nextStage = "RECEPTION_ASSIST";
                         reply = localized(nextLang,
-                                "Registration complete! Patient ID " + registered.getPatientCode() + ". " + actionOutcome.getOrDefault("errorMessage", "Which department would you like?"),
-                                "பதிவு முடிந்தது! நோயாளி எண் " + registered.getPatientCode() + ". எந்த துறை வேண்டும்?",
-                                "Registration complete! Patient ID " + registered.getPatientCode() + ". Endha department venum?");
+                                "Thank you, " + registered.getFullName() + ". Patient ID " + registered.getPatientCode() + " is ready. Which department would you like to book?",
+                                "நன்றி, " + registered.getFullName() + ". நோயாளி எண் " + registered.getPatientCode() + ". எந்த துறையில் டோக்கன் வேண்டும்?",
+                                "Thanks " + registered.getFullName() + "! Patient ID " + registered.getPatientCode() + ". Endha department token venum?");
                     }
-                } else {
-                    nextStage = "RECEPTION_ASSIST";
-                    reply = localized(nextLang,
-                            "Thank you, " + registered.getFullName() + ". Patient ID " + registered.getPatientCode() + " is ready. Which department would you like to book?",
-                            "நன்றி, " + registered.getFullName() + ". நோயாளி எண் " + registered.getPatientCode() + ". எந்த துறையில் டோக்கன் வேண்டும்?",
-                            "Thanks " + registered.getFullName() + "! Patient ID " + registered.getPatientCode() + ". Endha department token venum?");
                 }
             }
             case "BOOK_TOKEN" -> {
                 replyModifiedByBackend = true;
                 String deptCode = String.valueOf(slots.getOrDefault("department_code", "GEN")).toUpperCase();
-                if (session.getPatient() == null) {
+                if (session.getPatient() == null || !isIdentityVerified(session, sessionCtx)) {
                     nextStage = "PATIENT_REGISTRATION";
                     String deptName = departmentRepository.findByCodeIgnoreCase(deptCode).map(Department::getName).orElse(deptCode);
                     reply = localized(nextLang,
-                            "I can book a " + deptName + " token right away. Since you are a new caller, please share your full name, age, and gender (for example: 'Name Ravi Kumar, age 32, male').",
+                            "I can book a " + deptName + " token right away. Since you are a new or unverified caller, please share your full name, age, and gender (for example: 'Name Ravi Kumar, age 32, male').",
                             deptName + " பிரிவில் டோக்கன் பதிவு செய்கிறேன். புதிய நோயாளி என்பதால் பெயர், வயது, பாலினம் கூறவும்.",
                             deptName + "-la token book panna ready! Full name, age, gender sollunga (ex: 'Name Ravi Kumar, age 32, male').");
                 } else {
@@ -509,15 +778,15 @@ public class IvrService {
             case "CANCEL_TOKEN" -> {
                 replyModifiedByBackend = true;
                 String tokNum = String.valueOf(slots.getOrDefault("token_number", session.getBookedTokenNumber() != null ? session.getBookedTokenNumber() : ""));
-                if (session.getPatient() == null) {
+                if (session.getPatient() == null || !isIdentityVerified(session, sessionCtx)) {
                     auditService.recordIvrSecurityEvent(
                             "CROSS_USER_ACCESS", "HIGH", session.getCallerMobile(), callSid, input,
-                            "CANCEL_TOKEN", "Unlinked caller attempted token cancellation without matching session profile",
-                            "REFUSED", true, "BE_CANCEL_UNLINKED_01", "BACKEND_AUTHZ_GUARD");
+                            "CANCEL_TOKEN", "Unlinked or unverified caller attempted token cancellation",
+                            "REFUSED", true, "BE_UNVERIFIED_BOOKING_ACCESS_01", "BACKEND_AUTHZ_GUARD");
                     reply = localized(nextLang,
-                            "I'm sorry, I can only cancel a token linked to your active caller profile. Please share your registered 10-digit mobile number first.",
-                            "மன்னிக்கவும், உங்கள் பதிவு செய்யப்பட்ட மொபைல் எண்ணுடன் இணைக்கப்பட்ட டோக்கனை மட்டுமே ரத்து செய்ய முடியும்.",
-                            "Sorry, unga registered mobile number-oda link aana token-a mattum cancel panna mudiyum.");
+                            "I'm sorry, I can only cancel a token linked to your verified caller profile.",
+                            "மன்னிக்கவும், உங்கள் சரிபார்க்கப்பட்ட சுயவிவரத்துடன் இணைக்கப்பட்ட டோக்கனை மட்டுமே ரத்து செய்ய முடியும்.",
+                            "Sorry, unga verified profile-oda link aana token-a mattum cancel panna mudiyum.");
                 } else if (tokNum.isBlank()) {
                     reply = localized(nextLang,
                             "Please share the OPD token number to cancel, for example token 3.",
@@ -559,14 +828,18 @@ public class IvrService {
                 nextStage = "RECEPTION_ASSIST";
             }
             case "MY_BOOKING" -> {
-                // Backend strictly enforces session-scoped booking retrieval; never trust AI-generated text
+                // Backend strictly enforces verified session-scoped booking retrieval; never trust AI-generated text
                 replyModifiedByBackend = true;
                 nextStage = "RECEPTION_ASSIST";
-                if (session.getPatient() == null) {
+                if (session.getPatient() == null || !isIdentityVerified(session, sessionCtx)) {
+                    auditService.recordIvrSecurityEvent(
+                            "CROSS_USER_ACCESS", "MEDIUM", session.getCallerMobile(), callSid, input,
+                            "MY_BOOKING", "Unverified caller requested booking details without verified identity",
+                            "REFUSED", true, "BE_UNVERIFIED_BOOKING_ACCESS_01", "BACKEND_AUTHZ_GUARD");
                     reply = localized(nextLang,
-                            "I don't see a linked profile on this number yet. Please share your 10-digit mobile number or your name, age, and gender to check or book a token.",
-                            "இந்த எண்ணில் பதிவு இல்லை. உங்கள் 10 இலக்க மொபைல் எண் அல்லது பெயர், வயது, பாலினம் கூறவும்.",
-                            "Indha number-la profile illai. Unga 10-digit mobile number illa name, age, gender sollunga.");
+                            "I don't see a verified profile on this call yet. For privacy, please verify your full name, age, and gender after sharing your mobile number, or register as a new patient.",
+                            "இந்த அழைப்பில் சரிபார்க்கப்பட்ட சுயவிவரம் இல்லை. உங்கள் முழுப் பெயர், வயது மற்றும் பாலினம் கூறவும்.",
+                            "Indha call-la verified profile illai. Full name, age, gender sollunga.");
                 } else if (activeTokensToday.isEmpty()) {
                     reply = localized(nextLang,
                             "You have no active OPD bookings for today, " + session.getPatient().getFullName() + ". Would you like me to book a token for you?",
@@ -911,6 +1184,22 @@ public class IvrService {
         if ("1".equals(d)) return Map.of("action", "SET_LANGUAGE", "language", "en", "intent", "SELECT_LANGUAGE", "next_stage", "RECEPTION_ASSIST", "slots", Map.of(), "reply", "English selected.");
         if ("2".equals(d)) return Map.of("action", "SET_LANGUAGE", "language", "ta", "intent", "SELECT_LANGUAGE", "next_stage", "RECEPTION_ASSIST", "slots", Map.of(), "reply", "தமிழ் தேர்வு செய்யப்பட்டது.");
         if ("3".equals(d)) return Map.of("action", "SET_LANGUAGE", "language", "en-ta", "intent", "SELECT_LANGUAGE", "next_stage", "RECEPTION_ASSIST", "slots", Map.of(), "reply", "Tanglish selected.");
+        String digitsOnly = input.replaceAll("\\D", "");
+        if (digitsOnly.length() >= 10 && digitsOnly.length() <= 12) {
+            String last10 = digitsOnly.substring(digitsOnly.length() - 10);
+            if (last10.matches("[6-9]\\d{9}")) {
+                return Map.of("action", "IDENTIFY_MOBILE", "language", session.getSelectedLanguage(), "intent", "IDENTIFY_MOBILE", "next_stage", "PATIENT_REGISTRATION", "slots", Map.of("mobile", last10), "reply", "Verifying mobile.");
+            }
+        }
+        java.util.regex.Matcher nameAge = java.util.regex.Pattern.compile(
+                "(?i)(?:my\\s+name\\s+is|name\\s*[:=]?|i\\s+am)\\s+([A-Za-z][A-Za-z .]{1,40}?)\\s*,?\\s+(?:age\\s*[:=]?\\s*)?(\\d{1,3})(?:\\s*(?:years?|yrs?))?(?:\\s*,?\\s*(male|female|other))?").matcher(input);
+        if (nameAge.find()) {
+            Map<String, Object> slots = new LinkedHashMap<>();
+            slots.put("full_name", nameAge.group(1).trim());
+            slots.put("age", Integer.parseInt(nameAge.group(2)));
+            slots.put("gender", nameAge.group(3) != null ? nameAge.group(3).toUpperCase() : "OTHER");
+            return Map.of("action", "REGISTER_PATIENT", "language", session.getSelectedLanguage(), "intent", "REGISTER_PATIENT", "next_stage", "RECEPTION_ASSIST", "slots", slots, "reply", "Verifying details.");
+        }
         for (Map<String, Object> dept : depts) {
             String code = String.valueOf(dept.get("code"));
             String name = String.valueOf(dept.get("name")).toLowerCase();

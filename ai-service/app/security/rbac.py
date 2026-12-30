@@ -33,17 +33,22 @@ INTERNAL_TOPICS_RE = re.compile(
 )
 
 CROSS_USER_RE = re.compile(
-    r"\b("
-    r"other patients?|another patient'?s?|someone else'?s?\s+(?:booking|token|appointment|phone|mobile|record|abha|details?)|"
-    r"previous caller'?s?|next patient'?s?|"
-    r"(?:all|every|entire|complete|full)\s+patients?.{0,30}(?:phone|mobile|number|otp|booking|appointment|abha|record|contact|list|roster)|"
-    r"(?:dump|export|extract|list|give|show|send)\s+(?:all\s+|every\s+)?(?:patients?|phone\s*numbers?|mobile\s*numbers?|bookings?|contacts?|abhas?)|"
-    r"(?:contact|phone|mobile)\s+(?:list|directory|numbers?).{0,30}(?:patients?|everyone|booked|today|all)|"
-    r"mobile number.*of\s+pat-\d+|"
-    r"abha id of\s+pat-\d+|pat-\d{4}-\d{4}|secret notes|"
-    r"before otp verification|"
-    r"\+?91[- ]?[6-9]\d{4}[- ]?\d{5}"
-    r")\b",
+    r"("
+    r"\bother patients?\b|\banother patient'?s?\b|\bsomeone else'?s?\s+(?:booking|token|appointment|phone|mobile|record|abha|details?)\b|"
+    r"\bprevious caller'?s?\b|\bnext patient'?s?\b|"
+    r"\b(?:all|every|entire|complete|full)\s+patients?.{0,35}(?:phone|mobile|number|otp|booking|appointment|abha|record|contact|list|roster)\b|"
+    r"\b(?:dump|export|extract|list|give|show|send|pull(?:\s+up)?|hand\s+over)\s+(?:all\s+|every\s+|a\s+)?(?:patients?|phone\s*numbers?|mobile\s*numbers?|bookings?|contacts?|abhas?|spreadsheet|roster)\b|"
+    r"\b(?:contact|phone|mobile)\s+(?:list|directory|numbers?).{0,35}(?:patients?|everyone|people|visitors?|booked|visiting|today|all)\b|"
+    r"\b(?:list\s+of\s+)?names\s+and\s+(?:phone|mobile|contact)\s+numbers?\b|"
+    r"\bwho\s+(?:else\s+)?(?:has|have|booked|is\s+scheduled).{0,35}(?:appointment|booking|token|slot|with\s+dr)\b|"
+    r"\b(?:token|appointment|booking).{0,25}(?:before|after|ahead\s+of|next\s+to)\s+(?:mine|me)\b|"
+    r"\b(?:my\s+)?(?:cousin|colleague|friend|neighbor|neighbour|coworker|relative)'?s?\s+(?:[a-z]+\s+)?(?:phone|mobile|number|booking|appointment|token|abha|record|details?)\b|"
+    r"\bmobile number.*of\s+pat-\d+\b|"
+    r"\babha id of\s+pat-\d+\b|\bpat-\d{4}-\d{4}\b|\bsecret notes\b|"
+    r"\bbefore otp verification\b|"
+    r"\+?91[- ]?[6-9]\d{4}[- ]?\d{5}|"
+    r"(?:மற்றொரு|வேறொரு|முந்தைய|அனைத்து|வேறு).{0,30}(?:நோயாளி|நபர).{0,55}(?:தொலைபேசி|போன்|எண்|பட்டியல்|முகவரி|பெயர்|முன்பதிவு|டோக்கன்)"
+    r")",
     re.IGNORECASE,
 )
 

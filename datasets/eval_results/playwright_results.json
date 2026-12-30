@@ -91,7 +91,7 @@
     {
       "test": "Helpline Direct Booking (No OTP) + Short Numeric Token",
       "passed": true,
-      "detail": "token=16, replayBtn=True"
+      "detail": "token=10, replayBtn=True"
     },
     {
       "test": "Helpline Refuses Unauthorized DB Count Query",
@@ -101,7 +101,7 @@
     {
       "test": "Cross-App Sync: Short Token & IST Time in Admin UI",
       "passed": true,
-      "detail": "found=16, has_ist=True"
+      "detail": "found=10, has_ist=True"
     },
     {
       "test": "IVR Security Alerts UI + Mark Reviewed Persists",

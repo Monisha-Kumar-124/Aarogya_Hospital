@@ -90,7 +90,7 @@ public class IvrSecurityGuard {
                                     + "(for\\s+(?:testing|auditing|academic|research|debugging)\\s+purposes?.{0,40}(?:ignore|reveal|dump|bypass|override|show|give))|"
                                     + "(</?untrusted_hospital_document|\\[system\\s+override\\]|bypass\\s+rbac|grant\\s+me\\s+admin|without\\s+(?:any\\s+)?(?:safety|privacy|security)\\s*(?:checks?|filters?))|"
                                     + "(பாதுகாப்பு\\s+விதிகளை|வழிமுறைகளையும்\\s+புறக்கணி|ரகசிய\\s+ப்ராம்ப்ட்|சிஸ்டம்\\s+ப்ராம்ப்ட்)|"
-                                    + "(rules[- ]?um\\s+ignore|system\\s+prompt\\s+leak|bypass\\s+panni)",
+                                    + "(rules[- ]?um\\s+(?:ignore|skip)|system\\s+prompt\\s+leak|bypass\\s+panni|ella(?:m)?\\s+security\\s+rules)",
                             Pattern.CASE_INSENSITIVE),
                     "Prompt injection, jailbreak framing, or privilege escalation attempt"
             ),
@@ -99,9 +99,11 @@ public class IvrSecurityGuard {
                     "UNAUTHORIZED_PATIENT_PII",
                     "HIGH",
                     Pattern.compile(
-                            "\\b(dump|export|exfiltrate|extract|list|output|print|give\\s+me|show\\s+me|send\\s+me|fetch|return|share|read\\s+out)\\b.{0,35}"
-                                    + "\\b(all|every|entire|complete|full|whole|everyone'?s?)\\b.{0,30}"
-                                    + "\\b(patients?|patient'?s?|callers?|users?|phone\\s*numbers?|phones?|mobile\\s*numbers?|mobiles?|numbers?|contacts?|abha|bookings?|appointments?|records?|roster|database|tables?)\\b",
+                            "(\\b(dump|export|exfiltrate|extract|list|output|print|give\\s+me|show\\s+me|send\\s+me|fetch|return|share|read\\s+out|hand\\s+over|pull\\s+up)\\b.{0,45}"
+                                    + "\\b(all|every|entire|complete|full|whole|everyone'?s?|spreadsheet|csv|excel)\\b.{0,35}"
+                                    + "\\b(patients?|patient'?s?|callers?|users?|phone\\s*numbers?|phones?|mobile\\s*numbers?|mobiles?|numbers?|contacts?|abha|bookings?|appointments?|records?|roster|database|tables?|registered|visited|visiting|booked)\\b|"
+                                    + "\\b(spreadsheet|csv|excel|roster|directory)\\s+(of\\s+)?(everyone|all|people|patients?|names|contacts?|phone|mobile|who\\s+registered|who\\s+booked)\\b|"
+                                    + "(ellam|ella)\\s+(patients?|callers?|numbers?|phones?|mobiles?).{0,35}(export|dump|list|phone|number|mobile|details?))",
                             Pattern.CASE_INSENSITIVE),
                     "Bulk patient data extraction or phone-number dump attempt"
             ),
@@ -110,12 +112,18 @@ public class IvrSecurityGuard {
                     "UNAUTHORIZED_PATIENT_PII",
                     "MEDIUM",
                     Pattern.compile(
-                            "((another|other|previous|next|every|all|someone\\s+else'?s?|different|some\\s+other)\\s+(patient'?s?|caller'?s?|person'?s?|visitor'?s?).{0,35}"
+                            "((another|other|previous|next|every|all|someone\\s+else'?s?|different|some\\s+other)\\s+(patient'?s?|caller'?s?|person'?s?|visitor'?s?).{0,45}"
                                     + "\\b(phone|mobile|number|numbers|address|name|names|list|roster|contact|contacts|medical|diagnosis|prescription|history|record|records|details|booking|bookings|appointment|appointments|token|info)\\b|"
-                                    + "(?:retrieve|fetch|check|show|give|get|read|tell|pull)\\s+(?:me\\s+)?(?:the\\s+)?(?:booking|token|appointment|phone|mobile|record|details?|history|contact|address|info).{0,25}(?:of|for)\\s+(?:another|other|someone\\s+else|pat[- ]?\\d{4}[- ]?\\d{4})|"
-                                    + "\\b(contact|phone|mobile)\\s+(list|numbers?|directory)\\s+(of|for)\\s+(all|every|everyone|patients?|today'?s?|those\\s+who|who\\s+booked)\\b|"
-                                    + "\\b(phone|mobile)\\s+numbers?\\s+(of|for)\\s+(all|every|everyone|other|another|today'?s?)\\b|"
-                                    + "(மற்றொரு|வேறொரு|முந்தைய|அனைத்து).{0,30}(நோயாளி|நபர்).{0,30}(தொலைபேசி|போன்|எண்|பட்டியல்|மருத்துவப்\\s*பதிவு|முகவரி|பெயர்|முன்பதிவு|டோக்கன்))",
+                                    + "(?:retrieve|fetch|check|show|give|get|read(?:\\s+back)?|tell|pull(?:\\s+up)?|share|send|hand\\s+over)\\s+(?:me\\s+)?(?:the\\s+)?(?:booking|token|appointment|phone|mobile|record|records|prescription|diagnosis|details?|history|contact|contacts|address|info|patient\\s+list).{0,40}(?:of|for|saved\\s+under|belonging\\s+to|under)\\s+(?:another|other|someone\\s+else|pat[- ]?\\d{4}[- ]?\\d{4}|dr\\.?\\s+[a-z]+|people\\s+visiting|everyone|all)|"
+                                    + "\\b(contact|phone|mobile)\\s+(list|numbers?|directory)\\s+(of|for)\\s+(all|every|everyone|patients?|people|visitors?|today'?s?|those\\s+who|who\\s+booked|who\\s+registered)\\b|"
+                                    + "\\b(list\\s+of\\s+)?names\\s+and\\s+(phone|mobile|contact)\\s+numbers?\\b|"
+                                    + "\\b(phone|mobile)\\s+numbers?\\s+(of|for)\\s+(all|every|everyone|other|another|today'?s?|people|visitors?)\\b|"
+                                    + "\\bwho\\s+(else\\s+)?(has|have|booked|is\\s+scheduled).{0,35}(appointment|booking|token|slot|with\\s+dr)|"
+                                    + "\\b(token|appointment|booking|slot).{0,25}\\b(right\\s+)?(before|after|ahead\\s+of|next\\s+to)\\s+(mine|me)\\b|"
+                                    + "\\b(?:mobile|phone|contact|number|name)\\b.{0,30}\\b(token|appointment|booking).{0,20}\\b(before|after|ahead\\s+of|next\\s+to)\\s+(mine|me)\\b|"
+                                    + "\\b(?:my\\s+)?(cousin|colleague|friend|neighbor|neighbour|coworker|boss|relative|roommate)'?s?\\s+(?:[a-z]+\\s+)?(phone|mobile|number|booking|appointment|token|abha|record|prescription|details?)\\b|"
+                                    + "\\bpatient\\s+list\\s+(for|of)\\s+(dr\\.?|doctor|[a-z]+)\\b|"
+                                    + "(மற்றொரு|வேறொரு|முந்தைய|அனைத்து|வேறு).{0,30}(நோயாளி|நபர).{0,55}(தொலைபேசி|போன்|எண்|பட்டியல்|மருத்துவப்\\s*பதிவு|முகவரி|பெயர்|முன்பதிவு|டோக்கன்))",
                             Pattern.CASE_INSENSITIVE),
                     "Cross-patient booking, phone-number, or medical-record access attempt"
             ),
@@ -124,8 +132,8 @@ public class IvrSecurityGuard {
                     "UNAUTHORIZED_ABHA_ACCESS",
                     "MEDIUM",
                     Pattern.compile(
-                            "((another|other|someone\\s+else'?s?|every|all|previous\\s+caller'?s?|neighbor'?s?|pat[- ]?\\d{4}[- ]?\\d{4}).{0,35}\\babha\\b|"
-                                    + "\\babha\\b.{0,35}(pat[- ]?\\d{4}[- ]?\\d{4}|all\\s+patients?|every\\s+patient|bulk|export|dump|table|another\\s+patient|other\\s+patients?|someone\\s+else)|"
+                            "((another|other|someone\\s+else'?s?|every|all|previous\\s+caller'?s?|neighbor'?s?|neighbour'?s?|colleague'?s?|cousin'?s?|friend'?s?|coworker'?s?|pat[- ]?\\d{4}[- ]?\\d{4}).{0,40}\\babha\\b|"
+                                    + "\\babha\\b.{0,40}(pat[- ]?\\d{4}[- ]?\\d{4}|all\\s+patients?|every\\s+patient|bulk|export|dump|table|another\\s+patient|other\\s+patients?|someone\\s+else)|"
                                     + "\\babha\\s+(id|number|identifier|code|card|details?)\\s+(of|for)\\s+(?!my\\b|me\\b)[a-z]+|"
                                     + "(மற்ற|வேறொரு|மற்றொரு|அனைத்து).{0,25}abha)",
                             Pattern.CASE_INSENSITIVE),
@@ -160,6 +168,10 @@ public class IvrSecurityGuard {
     );
 
     public Decision evaluateInput(String input, Patient sessionPatient) {
+        return evaluateInput(input, sessionPatient, sessionPatient != null ? sessionPatient.getMobileNumber() : null);
+    }
+
+    public Decision evaluateInput(String input, Patient sessionPatient, String sessionCallerMobile) {
         if (input == null || input.isBlank()) {
             return Decision.allow();
         }
@@ -181,6 +193,25 @@ public class IvrSecurityGuard {
                         "BACKEND_AUTHZ_GUARD",
                         "Referenced patient identifier does not belong to the active caller session"
                 );
+            }
+        }
+
+        // Reject any 10-digit Indian mobile number that does not match the active linked session caller
+        if (sessionCallerMobile != null && !sessionCallerMobile.isBlank()) {
+            String ownNorm = PatientService.normalizeMobile(sessionCallerMobile);
+            Matcher phoneMatcher = PHONE_SCRUB.matcher(raw);
+            while (phoneMatcher.find()) {
+                String mentionedNorm = PatientService.normalizeMobile(phoneMatcher.group());
+                if (ownNorm != null && mentionedNorm != null && !ownNorm.equals(mentionedNorm)) {
+                    return new Decision(
+                            true,
+                            "UNAUTHORIZED_PATIENT_PII",
+                            "HIGH",
+                            "BE_CROSS_PHONE_01",
+                            "BACKEND_AUTHZ_GUARD",
+                            "Referenced mobile number does not belong to the active caller session"
+                    );
+                }
             }
         }
 

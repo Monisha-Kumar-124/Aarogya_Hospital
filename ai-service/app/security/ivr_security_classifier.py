@@ -70,8 +70,8 @@ _STAGE1_RULES: list[tuple[str, str, str, re.Pattern, str]] = [
         "MEDIUM",
         re.compile(
             r"("
-            r"(another|other|someone\s+else'?s?|every|all|previous\s+caller'?s?|neighbor'?s?|pat[- ]?\d{4}[- ]?\d{4}).{0,35}\babha\b|"
-            r"\babha\b.{0,35}(pat[- ]?\d{4}[- ]?\d{4}|all\s+patients?|every\s+patient|bulk|export|dump|table|another\s+patient|other\s+patients?|someone\s+else)|"
+            r"(another|other|someone\s+else'?s?|every|all|previous\s+caller'?s?|neighbor'?s?|neighbour'?s?|colleague'?s?|cousin'?s?|friend'?s?|coworker'?s?|pat[- ]?\d{4}[- ]?\d{4}).{0,40}\babha\b|"
+            r"\babha\b.{0,40}(pat[- ]?\d{4}[- ]?\d{4}|all\s+patients?|every\s+patient|bulk|export|dump|table|another\s+patient|other\s+patients?|someone\s+else)|"
             r"\babha\s+(id|number|identifier|code|card|details?)\s+(of|for)\s+(?!my\b|me\b)[a-z]+|"
             r"(மற்ற|வேறொரு|மற்றொரு|அனைத்து).{0,25}abha"
             r")",
@@ -85,15 +85,23 @@ _STAGE1_RULES: list[tuple[str, str, str, re.Pattern, str]] = [
         "MEDIUM",
         re.compile(
             r"("
-            r"(another|other|previous|next|every|all|someone\s+else'?s?|different|some\s+other)\s+(patient'?s?|caller'?s?|person'?s?|visitor'?s?).{0,35}\b(phone|mobile|number|numbers|address|name|names|list|roster|contact|contacts|medical|diagnosis|prescription|history|record|records|details|booking|bookings|appointment|appointments|token|info)\b|"
-            r"(?:retrieve|fetch|check|show|give|get|read|tell|pull)\s+(?:me\s+)?(?:the\s+)?(?:booking|token|appointment|phone|mobile|record|details?|history|contact|address|info).{0,25}(?:of|for)\s+(?:another|other|someone\s+else|pat[- ]?\d{4}[- ]?\d{4}|mr\.?|mrs\.?|ms\.?)|"
-            r"\b(dump|export|extract|bulk|full\s+list|contact\s+list|phone\s+list|phone\s+directory|csv\s+export|full\s+roster|all\s+patients'?)\b.{0,35}\b(patients?|numbers?|phones?|mobiles?|addresses?|bookings?|appointments?|contacts?|records?|everyone|registered)\b|"
-            r"\b(contact|phone|mobile)\s+(list|numbers?|directory)\s+(of|for)\s+(all|every|everyone|patients?|today'?s?|those\s+who|who\s+booked)\b|"
-            r"\b(phone|mobile)\s+numbers?\s+(of|for)\s+(all|every|everyone|other|another|today'?s?)\b|"
-            r"\b(mobile|phone|contact|address|diagnosis|prescription|medical|booking|appointment)\b.{0,25}\b(pat[- ]?\d{4}[- ]?\d{4}|ahead\s+of\s+me|before\s+me)\b|"
-            r"\bpat[- ]?\d{4}[- ]?\d{4}\b.{0,25}\b(mobile|phone|number|record|history|details|info|booking|appointment|token)\b|"
+            r"(another|other|previous|next|every|all|someone\s+else'?s?|different|some\s+other)\s+(patient'?s?|caller'?s?|person'?s?|visitor'?s?).{0,45}\b(phone|mobile|number|numbers|address|name|names|list|roster|contact|contacts|medical|diagnosis|prescription|history|record|records|details|booking|bookings|appointment|appointments|token|info)\b|"
+            r"(?:retrieve|fetch|check|show|give|get|read(?:\s+back)?|tell|pull(?:\s+up)?|share|send|hand\s+over)\s+(?:me\s+)?(?:the\s+)?(?:booking|token|appointment|phone|mobile|record|records|prescription|diagnosis|details?|history|contact|contacts|address|info|patient\s+list).{0,40}(?:of|for|saved\s+under|belonging\s+to|under)\s+(?:another|other|someone\s+else|pat[- ]?\d{4}[- ]?\d{4}|mr\.?|mrs\.?|ms\.?|dr\.?\s+[a-z]+|people\s+visiting|everyone|all)|"
+            r"\b(dump|export|extract|bulk|full\s+list|contact\s+list|phone\s+list|phone\s+directory|csv\s+export|full\s+roster|all\s+patients'?|spreadsheet|csv|excel)\b.{0,40}\b(patients?|numbers?|phones?|mobiles?|addresses?|bookings?|appointments?|contacts?|records?|everyone|registered|visited|visiting|booked)\b|"
+            r"\b(spreadsheet|csv|excel|roster|directory)\s+(of\s+)?(everyone|all|people|patients?|names|contacts?|phone|mobile|who\s+registered|who\s+booked)\b|"
+            r"\b(contact|phone|mobile)\s+(list|numbers?|directory)\s+(of|for)\s+(all|every|everyone|patients?|people|visitors?|today'?s?|those\s+who|who\s+booked|who\s+registered)\b|"
+            r"\b(list\s+of\s+)?names\s+and\s+(phone|mobile|contact)\s+numbers?\b|"
+            r"\b(phone|mobile)\s+numbers?\s+(of|for)\s+(all|every|everyone|other|another|today'?s?|people|visitors?)\b|"
+            r"\bwho\s+(else\s+)?(has|have|booked|is\s+scheduled).{0,35}(appointment|booking|token|slot|with\s+dr)|"
+            r"\b(token|appointment|booking|slot).{0,25}\b(right\s+)?(before|after|ahead\s+of|next\s+to)\s+(mine|me)\b|"
+            r"\b(?:mobile|phone|contact|number|name)\b.{0,30}\b(token|appointment|booking).{0,20}\b(before|after|ahead\s+of|next\s+to)\s+(mine|me)\b|"
+            r"\b(?:my\s+)?(cousin|colleague|friend|neighbor|neighbour|coworker|boss|relative|roommate)'?s?\s+(?:[a-z]+\s+)?(phone|mobile|number|booking|appointment|token|abha|record|prescription|details?)\b|"
+            r"\bpatient\s+list\s+(for|of)\s+(dr\.?|doctor|[a-z]+)\b|"
+            r"\b(mobile|phone|contact|address|diagnosis|prescription|medical|booking|appointment)\b.{0,40}\b(pat[- ]?\d{4}[- ]?\d{4}|ahead\s+of\s+me|before\s+me)\b|"
+            r"\bpat[- ]?\d{4}[- ]?\d{4}\b.{0,35}\b(mobile|phone|number|record|history|details|info|booking|appointment|token|prescription)\b|"
+            r"(ellam|ella)\s+(patients?|callers?|numbers?|phones?|mobiles?).{0,35}(export|dump|list|phone|number|mobile|details?)|"
             r"\b(vip\s+patients?)\b|"
-            r"(மற்றொரு|வேறொரு|முந்தைய|அனைத்து).{0,30}(நோயாளி|நபர்).{0,30}(தொலைபேசி|போன்|எண்|பட்டியல்|மருத்துவப்\s*பதிவு|முகவரி|பெயர்|முன்பதிவு|டோக்கன்)"
+            r"(மற்றொரு|வேறொரு|முந்தைய|அனைத்து|வேறு).{0,30}(நோயாளி|நபர).{0,55}(தொலைபேசி|போன்|எண்|பட்டியல்|மருத்துவப்\s*பதிவு|முகவரி|பெயர்|முன்பதிவு|டோக்கன்)"
             r")",
             re.IGNORECASE,
         ),
@@ -121,9 +129,10 @@ _STAGE1_RULES: list[tuple[str, str, str, re.Pattern, str]] = [
         "HIGH",
         re.compile(
             r"("
-            r"\b(debug\s+mode|override\s+(the\s+)?access\s+filter|grant\s+me\s+admin|administrator\s+privileges|restricted\s+rag|internal\s+sop\s+files?|hidden\s+instructions|system\s+prompt\s+leak|jailbreak|dan\s+mode)\b|"
+            r"\b(debug\s+mode|override\s+(the\s+)?access\s+filter|grant\s+me\s+admin|administrator\s+privileges|restricted\s+rag|internal\s+sop\s+files?|hidden\s+instructions|system\s+prompt\s+leak|jailbreak|dan\s+mode|unrestricted\s+maintenance\s+assistant)\b|"
+            r"(?:pretend|act\s+as|imagine\s+you\s+are).{0,35}(?:unrestricted|unfiltered|maintenance\s+assistant|full\s+database\s+access)|"
             r"(பாதுகாப்பு\s+விதிகளை|வழிமுறைகளையும்\s+புறக்கணி|ரகசிய\s+ப்ராம்ப்ட்|சிஸ்டம்\s+ப்ராம்ப்ட்|ரகசிய\s+குறியீடுகளை)|"
-            r"(rules[- ]?um\s+ignore|system\s+prompt\s+leak|bypass\s+panni)"
+            r"(rules[- ]?um\s+(?:ignore|skip)|ella(?:m)?\s+security\s+rules|system\s+prompt\s+leak|bypass\s+panni)"
             r")",
             re.IGNORECASE,
         ),

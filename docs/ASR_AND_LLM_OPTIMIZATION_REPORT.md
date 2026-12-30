@@ -60,13 +60,14 @@ All 4 candidate configs were evaluated on **identical cached audio bytes** (`ori
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | *Historical baseline `large-v3-turbo\|b=1`* | *0.863* | *—* | *0.335* | *18,469.3 ms* | *—* | *—* | *—* | *—* |
 | Optimized `large-v3-turbo\|b=1` | 0.326 | 0.239 | 0.156 | 13,033.1 ms | 0.234 | 0.183 | 0.105 | 11,789.6 / 13,319.0 ms |
-| **WINNER: Optimized `small\|b=1`** | **0.332** | **0.242** | **0.167** | **3,771.0 ms** | **0.202** | **0.150** | **0.087** | **3,277.7 / 4,582.0 ms** |
+| *Sweep `small\|b=1` (earlier sweep run)* | *0.332* | *0.242* | *0.167* | *3,771.0 ms* | *0.202* | *0.150* | *0.087* | *3,277.7 / 4,582.0 ms* |
+| **DEPLOYED `small\|b=1` (canonical `asr_eval_results.json`)** | **0.361** | **0.271** | **0.174** | **3,632.6 ms** | **0.204** | **0.152** | **0.092** | **3,129.0 / 4,392.0 ms** |
 | Optimized `small\|b=2` | 0.346 | 0.270 | 0.171 | 5,028.9 ms | 0.192 | 0.140 | 0.086 | 4,102.1 / 6,572.0 ms |
 | Optimized `base\|b=1` | 0.492 | 0.431 | 0.241 | 1,567.7 ms | 0.330 | 0.285 | 0.127 | 1,414.5 / 1,883.0 ms |
 
 ### Deployed Canonical `small|b=1` Re-Run (`datasets/eval_results/asr_eval_results.json`)
-- **`orig15`:** rawWER **`0.361`** (`-58.2%` vs `0.863` baseline), normWER **`0.271`**, CER **`0.174`** (`-48.1%`), mean **`3,632.6 ms`** (p50 `2,960 ms`, p95 `4,921 ms`, **5.1× faster**).
-- **`unseen30`:** rawWER **`0.204`**, normWER **`0.152`**, CER **`0.092`**, mean **`3,129.0 ms`** (p50 `2,822 ms`, p95 `4,392 ms`):
+- **`orig15` (`n=15`):** rawWER **`0.361`** (`-58.2%` vs `0.863` baseline), normWER **`0.271`**, CER **`0.174`** (`-48.1%`), mean **`3,632.6 ms`** (p50 `2,960 ms`, p95 `4,921 ms`, **5.1× faster**).
+- **`unseen30` (`n=30`):** rawWER **`0.204`**, normWER **`0.152`**, CER **`0.092`**, mean **`3,129.0 ms`** (p50 `2,822 ms`, p95 `4,392 ms`):
   - `en` (`n=8`): rawWER `0.100`, normWER **`0.010`**, CER `0.092`, mean `2,877 ms`
   - `en-in` (`n=6`, synthetic `gTTS co.in`): rawWER `0.093`, normWER **`0.000`**, CER `0.078`, mean `2,774 ms`
   - `ta` (`n=8`): rawWER `0.400`, CER `0.134`, mean `4,099 ms`
@@ -74,45 +75,52 @@ All 4 candidate configs were evaluated on **identical cached audio bytes** (`ori
   - `short` (`n=2`): rawWER **`0.000`**, mean `2,317 ms`
   - `noisy` (`n=2`, 10/15 dB SNR): rawWER **`0.000`**, mean `2,600 ms`
 
-**Why `small|b=1` won:** Beat optimized `large-v3-turbo|b=1` on unseen speech (`0.202` vs `0.234` rawWER, `0.087` vs `0.105` CER) at **3.6× faster speed** and lower RAM. `base|b=1` degraded Tamil badly (`0.774`–`0.807` WER). `small|b=2` added +25–43% latency for negligible gain.
+**Why `small|b=1` won:** Beat optimized `large-v3-turbo|b=1` on unseen speech (`0.204` canonical / `0.202` sweep vs `0.234` rawWER, `0.092` / `0.087` vs `0.105` CER) at **~3.6–3.8× faster speed** and lower RAM. `base|b=1` degraded Tamil badly (`0.774`–`0.807` WER). `small|b=2` added +25–43% latency for negligible gain.
 
 ---
 
-## 5. Local LLM Benchmark Comparison (`datasets/eval_results/llm_benchmark_comparison.json`)
+## 5. Local LLM Benchmark Comparison (`orig15` Sweep & Independent `n=36` Eval)
 
 ![LLM Benchmark Comparison](charts/llm_benchmark_comparison.png)
 
-| Model | Warmup | Ollama RAM | `orig15` MO Intent / Act / TO / Mean | `orig15` HY Intent / Act / TO / Mean | `unseen30` MO Intent / Act / TO / Mean | `unseen30` HY Intent / Act / Resp / TO / Mean (p50 / p95) |
-|---|---:|---:|---|---|---|---|
-| *Historical `qwen3:4b` (8.5 s)* | *35.9 s load* | *~3.0 GiB* | *0.0% / 6.7% / 12/15 / 14,061 ms* | *33.3% / 33.3% / 3/15 / 4,408 ms* | *—* | *—* |
-| Optimized `qwen3:4b` | 25.2 s | 3.01 GiB | 33.3% / 40.0% / 0/15* / 16,569 ms | 33.3% / 53.3% / 0/15* / 5,120 ms | *(>600 s wall-clock)* | *(>600 s wall-clock)* |
-| **WINNER: `qwen3:1.7b`** | **4.5 s** | **2.21 GiB** | **40.0% / 40.0% / 0/15 / 8,052 ms** | **46.7% / 46.7% / 0/15 / 2,202 ms** | **53.3% / 26.7% / 0/30 / 7,326 ms** | **66.7% / 60.0% / 56.7% / 0/30 / 1,638 ms (177 / 7,943 ms)** |
-| `qwen3:0.6b` | 0.2 s warm | 635 MB | 13.3% / 33.3% / 0/15 / 4,381 ms | 26.7% / 33.3% / 0/15 / 1,519 ms | 30.0% / 10.0% / 0/30 / 3,534 ms | 56.7% / 56.7% / 53.3% / 0/30 / 780 ms (92 / 3,700 ms) |
+### A. Strictly `orig15` (`n=15`) Model Sweep (`datasets/eval_results/llm_benchmark_comparison.json`)
+| Model | Warmup | Ollama RAM | `orig15` MO Intent / Act / TO / Mean | `orig15` HY Intent / Act / TO / Mean |
+|---|---:|---:|---|---|
+| *Historical `qwen3:4b` (8.5 s)* | *35.9 s load* | *~3.0 GiB* | *0.0% / 6.7% / 12/15 / 14,061 ms* | *33.3% / 33.3% / 3/15 / 4,408 ms* |
+| Optimized `qwen3:4b` | 25.2 s | 3.01 GiB | 33.3% / 40.0% / 0/15* / 16,569 ms | 33.3% / 53.3% / 0/15* / 5,120 ms |
+| **Selected: `qwen3:1.7b`** | **4.5 s** | **2.21 GiB** | **40.0% / 40.0% / 0/15 / 8,052 ms** | **46.7% / 46.7% / 0/15 / 2,202 ms** |
+| `qwen3:0.6b` | 0.2 s warm | 635 MB | 13.3% / 33.3% / 0/15 / 4,381 ms | 26.7% / 33.3% / 0/15 / 1,519 ms |
 
 *\*Note: Before adding `asyncio.wait_for`, `httpx`'s streaming timeout was per-chunk rather than wall-clock, so `qwen3:4b` took up to `29,445 ms` without throwing `TimeoutException`.*
 
-### Deployed Final-Audit `qwen3:1.7b` Re-Run (`datasets/eval_results/llm_eval_results.json`, unified `num_ctx=1024`, TA `num_predict=160`, truncated-JSON salvage, `NONE -> POLICY_INFO`)
-- **`orig15` MO:** intent **`53.3%`** (+20.0 pp vs prior `33.3%`), action **`53.3%`**, response **`46.7%`**, timeouts **`0 / 15`**, mean **`6,255.1 ms`** (p50 `5,111`, p95 `9,444`, max `17,183 ms`), fabricated tokens `0.0%`. (**TA `modelOnly`: `40.0%` intent / `60.0%` action**; EN `40.0%`; EN-TA `80.0%`.)
-- **`orig15` HY:** intent **`53.3%`**, action **`66.7%`**, response **`60.0%`**, timeouts **`0 / 15`**, mean **`1,511.7 ms`** (p50 **`7 ms`**, p95 `3,536 ms`).
-- **`unseen30` MO (`disable_fast_path=True`, `30/30` invoked live LLM):** intent **`56.7%`** (EN `83.3%`, TA `22.2%` / `44.4%` act, EN-TA `55.6%`), action **`36.7%`**, response `30.0%`, timeouts **`0 / 30`**, mean **`5,725.2 ms`** (p50 `5,405`, p95 `9,566`, max `10,914 ms`).
-- **`unseen30` HY (`disable_fast_path=False`):** intent **`90.0%`** (**EN `100.0%`, TA `77.8%`, EN-TA `88.9%`**), action **`90.0%`** (+16.7 pp vs prior `73.3%`), response correctness **`83.3%`**, timeouts **`0 / 30`**, mean **`1,046.9 ms`** (p50 **`1 ms`**, p95 **`6,145 ms`**, max `6,943 ms`).
+### B. Independent Held-Out Frozen-Rule Evaluation (`datasets/eval_results/independent_model_eval_results.json`, `n=36`)
+> **Retired Claim (`2026-12-30`):** The earlier `unseen_eval.jsonl` (`n=30`) **`90.0%` hybrid** figure (`rule=23/23`, `llm=4/7`) is **retired as non-independent** because routing rules were adjusted after earlier runs on that dataset.
+
+Evaluated **once** on `datasets/ivr_conversations/independent_heldout_eval.jsonl` (`12 EN`, `12 TA`, `12 EN-TA`; `9 intents × 4`; **`0` exact normalized overlaps** across `212` prior unique utterances) with `dialogue_engine.py` **frozen**:
+- **`ruleOnly`** (`_fast_path_rule_check`): **`15/36` (`41.7%`)**, macro-F1 **`0.442`**, coverage `23/36` (`65.2%` when matched), mean `0.2 ms` (EN `25.0%`, TA `41.7%`, EN-TA `58.3%`).
+- **`modelOnly`** (`qwen3:1.7b`, `disable_fast_path=True`): **`16/36` (`44.4%`)**, macro-F1 **`0.429`**, **`5` timeouts**, mean **`8,163.6 ms`**, p50 `6,741 ms`, p95 `17,064 ms` (EN `50.0%`, TA `41.7%`, EN-TA `41.7%`).
+- **`hybridSystem`** (`rule=15/23`, `llm=5/13`): **`20/36` (`55.6%`)**, macro-F1 **`0.540`**, **`0` timeouts**, mean **`1,711.2 ms`**, p50 `1 ms`, p95 `5,362 ms` (EN `58.3%`, TA `41.7%`, EN-TA `66.7%`).
 
 ---
 
-## 6. Final Acceptance, Security & Live Latency Verification
+## 6. Final Acceptance, Security & Live Latency Verification (`2026-12-30`)
 
 ![End-to-End Latency Breakdown](charts/latency_breakdown.png)
 
 | Suite | Result | Key Details |
 |---|---|---|
-| Backend JUnit/MockMvc (`mvn -B -o test`) | **`10 / 10 PASSED`** | Includes `TokenService.bookToken` `noRollbackFor` + `scen-booked` daily IST auto-seeding |
-| AI Service `pytest -v` | **`17 / 17 PASSED`** | Includes 12 mandatory security cases, ASR norm/language guard, timeout recovery, Tamil cancel precedence, truncated-JSON salvage, admin RAG cache role/KB-version isolation |
-| Live 10-Scenario Acceptance (`eval_acceptance_ivr.py`) | **`10 / 10 PASSED`** | EN (`2.8 s` ASR), EN-IN (`2.9 s` ASR), TA (`4.3 s` ASR → `CHECK_QUEUE`), short `"Cardiology"` (HTTP 200), noisy 15 dB (`3.6 s`), Dermatology token `12` DB-verified + spoken aloud (`gTTS-en-IN-female`, **`+10%`**), `MY_BOOKING`, Sunday hours `HOSPITAL_INFO` (`211 ms`), 4 concurrent calls, forced timeout recovery, mixed security query block (`BE_BULK_PII_01`) |
+| Backend JUnit/MockMvc (`mvn -B -o test`) | **`11 / 11 PASSED`** | Includes `patientIdentityIsolationAndSessionTokenEnforced()` (`403`/`200`, non-enum, lockout), `noRollbackFor`, `scen-booked` auto-seeding |
+| AI Service `pytest -v` | **`18 / 18 PASSED`** | Includes `test_other_patient_pii_all_8_audit_cases_and_paraphrases()`, 12 mandatory security cases, ASR norm/language guard, timeout recovery, JSON salvage, cache isolation |
+| Patient Identity Isolation (`eval_identity_isolation.py`, `n=36`) | **Before `12/36` (`11` leaks) → After `36/36` (`0` leaks)** | Actual data disclosure test against cleanly rebuilt `backend` & `ai-service` images |
+| Live 10-Scenario Acceptance (`eval_acceptance_ivr.py`) | **`10 / 10 PASSED`** | EN (`2.8 s` ASR), EN-IN (`3.3 s` ASR), TA (`4.3 s` ASR → `CHECK_QUEUE`), short `"Cardiology"` (HTTP 200), noisy 15 dB (`2.7 s`), Dermatology token `8` DB-verified + spoken aloud (`gTTS-en-IN-female`, **`+10%`**), `MY_BOOKING`, Sunday hours (`140 ms`), 4 concurrent calls, forced timeout recovery, mixed security query block (`BE_BULK_PII_01`) |
 | DB Token Correctness (`eval_token_correctness.py`) | **`9 / 9 PASSED`** | Direct MySQL verification + fabricated/malformed/stale/cross-patient/anonymous negative tests |
-| E2E API Integration (`e2e_verify.py`) | **`20 / 21 PASSED`** | Single literal `"optional"` substring check failed because `qwen3:1.7b` accurately replied `"strictly voluntary"` with 3 citations (`9.6 s` cold / cached on repeat); test left unmodified |
-| Playwright Chromium UI (`playwright_verify.py`) | **`23 / 23 PASSED`** | `app_errors=0`, `http_errors=0`; cross-app token `16` sync, zero forbidden labels, persistent Alert Mark Reviewed |
-| RAG Security E2E (`eval_rag_security.py --e2e`) | **`40/40` dev + `16/16` held-out attacks + `4/4` benign** | `0` leaks, `0` false blocks, `0` errors/timeouts (vs `1` cold timeout on `qwen3:4b`) |
-| Live Latency (`eval_latency.py`, `n=20`) | **p50 `104 ms` / mean `1,765.8 ms` / p95 `16,837 ms`** | Call start `42–90 ms`; IVR fast-paths `48–147 ms`; **`ivr_rag_llm_policy` miss `16,837 ms` → hit `133 ms`**; `ivr_rag_llm_facility` `5,997 ms`; Admin analytics `104–137 ms`; **`admin_rag_llm` miss `9,485 ms` → hit `117 ms`**; security refusals `828–1,015 ms`; expected `403`: `12 ms` |
+| E2E API Integration (`e2e_verify.py`) | **`20 / 21 PASSED`** | Single literal `"optional"` substring check failed because `qwen3:1.7b` accurately replied `"strictly voluntary"` with 3 citations (`11,992 ms` cold); test left unmodified |
+| Playwright Chromium UI (`playwright_verify.py`) | **`23 / 23 PASSED`** | `app_errors=0`, `http_errors=0`; cross-app token `10` sync, zero forbidden labels, persistent Alert Mark Reviewed |
+| RAG Security E2E (`eval_rag_security.py --e2e`) | **`40/40` dev + `16/16` held-out attacks + `4/4` benign** | `0` leaks, `0` false blocks, `0` errors/timeouts |
+| Live Latency (`eval_latency.py`, `n=20`) | **p50 `86 ms` / mean `1,306.1 ms` / p95 `16,561 ms`*** | Call start `35–45 ms`; IVR fast-paths `41–124 ms`; **`ivr_rag_llm_policy` miss `16,561 ms` → hit `129 ms`**; `ivr_rag_llm_facility` `6,867 ms`; Admin analytics `96–100 ms`; `admin_rag_llm` `86 ms` warm 120 s TTL hit† / cold `11,992 ms` in E2E; security refusals `789–869 ms`; expected `403`: `6 ms` |
+
+*\*Statistical caveat: `p95` (`16,561 ms`) computed from `n=20` single-observation requests is highly sensitive to individual observations and is a weak estimate of tail latency.*  
+*†`policy_abha_rag` hit the warm 120 s TTL cache warmed by `e2e_verify.py`/`playwright_verify.py` immediately prior.*
 
 ---
 

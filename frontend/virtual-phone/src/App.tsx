@@ -127,6 +127,7 @@ export default function App() {
   const [language, setLanguage] = useState<'en' | 'ta' | 'en-ta'>('en');
   const [selectorOpen, setSelectorOpen] = useState(true);
   const [callSid, setCallSid] = useState<string | null>(null);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [callActive, setCallActive] = useState(false);
   const [stage, setStage] = useState('IDLE');
   const [seconds, setSeconds] = useState(0);
@@ -175,17 +176,19 @@ export default function App() {
   }, [callActive]);
 
   useEffect(() => {
-    if (!callSid) return;
+    if (!callSid || !sessionToken) return;
     const poll = () => {
-      fetch(resolveApiUrl(`/api/simulator/call/${callSid}/sms`))
-        .then((r) => r.json())
+      fetch(resolveApiUrl(`/api/simulator/call/${callSid}/sms`), {
+        headers: { 'X-Call-Session-Token': sessionToken },
+      })
+        .then((r) => (r.ok ? r.json() : []))
         .then((d) => Array.isArray(d) && setSmsList(d))
         .catch(() => {});
     };
     poll();
     const iv = setInterval(poll, 3000);
     return () => clearInterval(iv);
-  }, [callSid, turns.length]);
+  }, [callSid, sessionToken, turns.length]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -207,6 +210,7 @@ export default function App() {
 
   const resetSessionState = () => {
     setCallSid(null);
+    setSessionToken(null);
     setCallActive(false);
     setStage('IDLE');
     setSeconds(0);
@@ -227,11 +231,11 @@ export default function App() {
   const selectProfile = async (profile: DemoProfile) => {
     if (profile.id === selectedProfileId && profile.mobile === callerMobile && !callActive) return;
     stopPlaybackAndMic();
-    if (callSid && callActive) {
+    if (callSid && callActive && sessionToken) {
       try {
         await fetch(resolveApiUrl('/api/simulator/call/end'), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Call-Session-Token': sessionToken },
           body: JSON.stringify({ callSid }),
         });
       } catch { /* ignore */ }
@@ -270,6 +274,7 @@ export default function App() {
       if (!res.ok) throw new Error(`Failed to start call (${res.status})`);
       const data = await res.json();
       setCallSid(data.callSid);
+      setSessionToken(data.sessionToken || null);
       setCallActive(true);
       setStage(data.stage);
       if (Array.isArray(data.activeTodayTokens)) {
@@ -286,7 +291,7 @@ export default function App() {
   };
 
   const sendTurn = async (opts: { userText?: string; dtmfDigit?: string; lang?: string }) => {
-    if (!callSid || busy) return;
+    if (!callSid || !sessionToken || busy) return;
     const shown = opts.userText || (opts.dtmfDigit ? `[Keypad: ${opts.dtmfDigit}]` : '');
     if (!shown) return;
     setBusy(true);
@@ -297,7 +302,7 @@ export default function App() {
     try {
       const res = await fetch(resolveApiUrl('/api/simulator/call/turn'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Call-Session-Token': sessionToken },
         body: JSON.stringify({
           callSid,
           userText: opts.userText || null,
@@ -329,13 +334,15 @@ export default function App() {
   const endCall = async () => {
     stopPlaybackAndMic();
     if (!callSid) return;
-    try {
-      await fetch(resolveApiUrl('/api/simulator/call/end'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ callSid }),
-      });
-    } catch { /* ignore */ }
+    if (sessionToken) {
+      try {
+        await fetch(resolveApiUrl('/api/simulator/call/end'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Call-Session-Token': sessionToken },
+          body: JSON.stringify({ callSid }),
+        });
+      } catch { /* ignore */ }
+    }
     setCallActive(false);
     setStage('COMPLETED');
   };
@@ -351,7 +358,7 @@ export default function App() {
   };
 
   const toggleRecording = async () => {
-    if (!callActive || !callSid) return;
+    if (!callActive || !callSid || !sessionToken) return;
     if (recording && mediaRef.current) {
       mediaRef.current.stop();
       setRecording(false);
@@ -371,7 +378,11 @@ export default function App() {
         fd.append('file', blob, 'speech.webm');
         setBusy(true);
         try {
-          const res = await fetch(resolveApiUrl('/api/simulator/call/voice'), { method: 'POST', body: fd });
+          const res = await fetch(resolveApiUrl('/api/simulator/call/voice'), {
+            method: 'POST',
+            headers: { 'X-Call-Session-Token': sessionToken },
+            body: fd,
+          });
           const data = await res.json();
           if (data.transcript) {
             setTurns((prev) => [...prev, { speaker: 'PATIENT', text: data.transcript, stage, language }]);

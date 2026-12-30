@@ -92,8 +92,13 @@ public class SimulatorController {
     }
 
     @PostMapping("/call/turn")
-    public Map<String, Object> turn(@RequestBody Map<String, Object> req) {
+    public Map<String, Object> turn(
+            @RequestHeader(value = "X-Call-Session-Token", required = false) String headerToken,
+            @RequestBody Map<String, Object> req) {
         String callSid = String.valueOf(req.get("callSid"));
+        String bodyToken = req.get("sessionToken") != null ? String.valueOf(req.get("sessionToken")) : null;
+        String token = (headerToken != null && !headerToken.isBlank()) ? headerToken : bodyToken;
+        ivrService.requireValidSessionToken(callSid, token, "/api/simulator/call/turn");
         String text = req.get("userText") != null ? String.valueOf(req.get("userText")) : null;
         String dtmf = req.get("dtmfDigit") != null ? String.valueOf(req.get("dtmfDigit")) : null;
         String lang = req.get("language") != null ? String.valueOf(req.get("language")) : null;
@@ -102,9 +107,13 @@ public class SimulatorController {
 
     @PostMapping("/call/voice")
     public Map<String, Object> voiceTurn(
+            @RequestHeader(value = "X-Call-Session-Token", required = false) String headerToken,
             @RequestParam("callSid") String callSid,
+            @RequestParam(value = "sessionToken", required = false) String paramToken,
             @RequestParam(value = "language", defaultValue = "auto") String language,
             @RequestParam("file") MultipartFile file) throws Exception {
+        String token = (headerToken != null && !headerToken.isBlank()) ? headerToken : paramToken;
+        ivrService.requireValidSessionToken(callSid, token, "/api/simulator/call/voice");
         long tStart = System.nanoTime();
         long tAsr = System.nanoTime();
         Map<String, Object> asr = aiClientService.transcribeAudio(file.getBytes(), file.getOriginalFilename(), language);
@@ -127,12 +136,21 @@ public class SimulatorController {
     }
 
     @PostMapping("/call/end")
-    public Map<String, Object> endCall(@RequestBody Map<String, Object> req) {
-        return ivrService.endCall(String.valueOf(req.get("callSid")));
+    public Map<String, Object> endCall(
+            @RequestHeader(value = "X-Call-Session-Token", required = false) String headerToken,
+            @RequestBody Map<String, Object> req) {
+        String callSid = String.valueOf(req.get("callSid"));
+        String bodyToken = req.get("sessionToken") != null ? String.valueOf(req.get("sessionToken")) : null;
+        String token = (headerToken != null && !headerToken.isBlank()) ? headerToken : bodyToken;
+        ivrService.requireValidSessionToken(callSid, token, "/api/simulator/call/end");
+        return ivrService.endCall(callSid);
     }
 
     @GetMapping("/call/{callSid}/sms")
-    public List<Map<String, Object>> sessionSms(@PathVariable String callSid) {
+    public List<Map<String, Object>> sessionSms(
+            @RequestHeader(value = "X-Call-Session-Token", required = false) String headerToken,
+            @PathVariable String callSid) {
+        ivrService.requireValidSessionToken(callSid, headerToken, "/api/simulator/call/{callSid}/sms");
         return ivrService.getSessionSms(callSid);
     }
 }

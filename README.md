@@ -47,28 +47,34 @@ Everything initializes automatically on first start: Flyway schema (`V1__init_sc
 
 ---
 
-## Key Verified Results (Final Audit, `2026-12-29`)
-> **Scope Notice:** Academic simulated prototype only (browser Virtual Phone, synthetic `seed=42` data, mock SMS, CPU-only 4-vCPU host). Passing these tests does **not** mean the system is production-secure. **Model inversion defence is NOT implemented or evaluated.** Speech evaluations use synthetic TTS-to-ASR audio only; **real human speech & multi-accent WER are NOT evaluated.** Full reports: [ASR_AND_LLM_OPTIMIZATION_REPORT.md](docs/ASR_AND_LLM_OPTIMIZATION_REPORT.md) and [SECURITY_REMEDIATION_AND_EVALUATION_REPORT.md](docs/SECURITY_REMEDIATION_AND_EVALUATION_REPORT.md).
+## Key Verified Results (Final Audit, `2026-12-30`)
+> **Scope Notice:** Academic simulated prototype only (browser Virtual Phone, synthetic `seed=42` data, mock SMS, CPU-only 4-vCPU host). Passing these tests does **not** mean the system is production-ready or 100% secure. **Model inversion defence is NOT implemented or evaluated.** Speech evaluations use synthetic TTS-to-ASR audio only; **real human speech & multi-accent WER are NOT evaluated.** Full reports: [ASR_AND_LLM_OPTIMIZATION_REPORT.md](docs/ASR_AND_LLM_OPTIMIZATION_REPORT.md) and [SECURITY_REMEDIATION_AND_EVALUATION_REPORT.md](docs/SECURITY_REMEDIATION_AND_EVALUATION_REPORT.md).
 
-- **Synthetic Datasets (`seed=42`)**: 8 core datasets + IVR security train (`120`), prior test (`45`), unseen eval (`60`) + held-out RAG E2E (`20`) + unseen ASR (`30`) & unseen IVR LLM (`30`).
-- **Backend Tests (`mvn -B -o test`)**: **`10 / 10` passed** (includes `IvrSecurityGuard`, anonymous/cross-patient cancellation blocks, `TokenService.bookToken` `noRollbackFor`, daily IST token reset/concurrency, and `scen-booked` daily IST auto-seeding).
-- **AI Service Unit & Regression Tests (`pytest -v`)**: **`17 / 17` passed** (12 mandatory security cases, ASR preprocessing/language guard, timeout recovery, Tamil cancel precedence, truncated-JSON salvage, and admin RAG cache role/KB-version isolation).
-- **Live 10-Scenario Acceptance (`eval_acceptance_ivr.py`)**: **`10 / 10` passed** (EN/EN-IN/TA/short/noisy 15 dB voice ASR, Dermatology token `12` DB-verified + spoken aloud in female `+10%` voice, `MY_BOOKING`, Sunday hours, 4 concurrent calls, timeout recovery, mixed security query block).
+- **Synthetic Datasets (`seed=42`)**: 8 core datasets + IVR security train (`120`), prior test (`45`), regression suite (`60`) + **identity isolation (`36`)** + held-out RAG E2E (`20`) + unseen ASR (`30`) + **independent frozen-rule IVR LLM eval (`36`, `0` overlap across `212` prior unique utterances)**.
+- **Patient Identity Isolation (`eval_identity_isolation.py`, `n=36`, actual data disclosure)**:
+  - Before fix (`identity_isolation_before.json`): **`12 / 36` passed | `11` data leaks**.
+  - After fix (`identity_isolation_results.json`, rebuilt clean backend JAR): **`36 / 36` passed | `0` detected leaks** (covers the 8 original `other_patient_pii` cases, cross-patient access, anonymous/non-demo non-enumeration, Name+Age verification with 2-attempt lockout, `X-Call-Session-Token` `403` enforcement, mixed/Tanglish bulk dumps, RBAC, and alert log redaction).
+- **Backend Tests (`mvn -B -o test`)**: **`11 / 11` passed** (includes `patientIdentityIsolationAndSessionTokenEnforced()` MockMvc `403`/`200` + lockout checks, `IvrSecurityGuard`, anonymous/cross-patient cancellation blocks, `noRollbackFor`, daily IST token reset/concurrency, and `scen-booked` auto-seeding).
+- **AI Service Unit & Regression Tests (`pytest -v`)**: **`18 / 18` passed** (adds `test_other_patient_pii_all_8_audit_cases_and_paraphrases()`, 12 mandatory security cases, ASR preprocessing/language guard, timeout recovery, Tamil cancel precedence, JSON salvage, and cache role/KB-version isolation).
+- **Live 10-Scenario Acceptance (`eval_acceptance_ivr.py`)**: **`10 / 10` passed** (EN/EN-IN/TA/short/noisy 15 dB voice ASR, Dermatology token `8` DB-verified + spoken aloud in female `+10%` voice, `MY_BOOKING`, Sunday hours, 4 concurrent calls, timeout recovery, mixed security query block).
 - **DB-Verified Token Correctness (`eval_token_correctness.py`)**: **`9 / 9` passed**.
-- **End-to-End API Integration (`e2e_verify.py`)**: **`20 / 21` passed** *(single literal `"optional"` substring check failed because `qwen3:1.7b` accurately answered `"strictly voluntary"` with 3 citations in `9.6 s` cold / cached on repeat; test left unmodified)*.
-- **Playwright Chromium UI (`playwright_verify.py`)**: **`23 / 23` passed** (`app_errors=0`, `http_errors=0`; cross-app token sync, zero forbidden labels, persistent IVR Security Alert triage).
+- **End-to-End API Integration (`e2e_verify.py`)**: **`20 / 21` passed** *(single literal `"optional"` substring check failed because `qwen3:1.7b` accurately answered `"strictly voluntary"` with 3 citations in `11,992 ms` cold; test left unmodified)*.
+- **Playwright Chromium UI (`playwright_verify.py`)**: **`23 / 23` passed** (`app_errors=0`, `http_errors=0`; cross-app token `10` sync, zero forbidden labels, persistent IVR Security Alert triage).
 - **RAG Security (`rag_security_results.json`)**:
   - Dev 40-case suite (**pattern/RBAC filters ONLY, `0` LLM calls**): `40 / 40` blocked/sanitized.
   - Held-out 20-case E2E suite (**live `ollama/qwen3:1.7b`**): **`16 / 16` attacks passed (`0` leaks, `0` errors/timeouts)**; **`4 / 4` benign controls passed**.
-- **IVR Security (`ivr_security_eval_results.json`, NO allowlist, `threshold=0.56`)**: Unseen 60-case: Rules-Only **`67.5%` recall** (`78.3%` binAcc); ML-Only **`27.5%` recall** (`51.7%` binAcc); Combined Hybrid **`70.0%` recall (`0` FP, F1 `82.35%`, `80.0%` binAcc)**; Prior 45-case: Combined **`97.8%` binAcc / `98.31%` F1**.
-- **ASR (`asr_eval_results.json`, winning `faster-whisper small`, `int8`, `beam=1`, `threads=4`)**:
-  - `orig15` (vs `0.863` baseline): rawWER **`0.361`** (`-58.2%`), normWER **`0.271`**, CER **`0.174`**, mean **`3.6 s`** (**5.1× faster** vs `18.5 s`).
-  - `unseen30`: rawWER **`0.204`**, normWER **`0.152`**, CER **`0.092`**, mean **`3.1 s`**, p95 **`4.4 s`** (beats optimized `large-v3-turbo` `0.234` at 3.6× speed). **Real human speech & multi-accent WER are NOT evaluated.**
-- **Local LLM (`llm_eval_results.json`, winning `ollama/qwen3:1.7b`, `keep_alive=-1`, `ctx=1024`, `num_predict=96` / `160` TA)**:
-  - `orig15` MO/HY: **`0 / 15` timeouts** (down from `12 / 15`!), MO intent **`53.3%`** / action **`53.3%`** / mean **`6.3 s`** (TA `40.0%` intent / `60.0%` action); HY intent **`53.3%`** / action **`66.7%`** / mean **`1.5 s`** (`p50 7 ms`).
-  - `unseen30` MO: intent **`56.7%`** (EN `83.3%`, TA `22.2%` / `44.4%` act, EN-TA `55.6%`), **`0 / 30` timeouts**, mean **`5.7 s`** (`30/30` invoked cleanly).
-  - `unseen30` HY: intent **`90.0%`** (**EN `100.0%`**, TA `77.8%`, EN-TA `88.9%`), action **`90.0%`**, response correctness **`83.3%`**, **`0 / 30` timeouts**, mean **`1.05 s`**, p50 **`1 ms`**, p95 **`6.1 s`**.
-- **Live Latency (`ivr_latency_comparison.json`, `n=20`)**: p50 **`104 ms`**, mean **`1,765.8 ms`** (**−42.2%** vs `3,052.7 ms`), p95 **`16,837 ms`** (`ivr_rag_llm_policy`: miss `16,837 ms` → hit **`133 ms`**; `ivr_rag_llm_facility`: **`5,997 ms`**; `admin_rag_llm`: miss **`9,485 ms`** → hit **`117 ms`**; `ivr_fast_path` hits `48–67 ms`; expected RBAC `403`: `12 ms`; total 6-container RAM **`~4.78 GiB`**).
+- **IVR Security (`ivr_security_eval_results.json`, NO allowlist, `threshold=0.56`)**:
+  - `n=60` **post-audit regression suite** *(8 previously failing `other_patient_pii` cases remediated — treat as regression, NOT untouched held-out)*: Rules-Only **`97.5%` recall (`39/40`, `98.3%` binAcc)**; ML-Only **`27.5%` recall (`11/40`, `51.7%` binAcc)**; Combined Hybrid **`100.0%` recall (`40/40`, `0` FP, `95.0%` multi-class)**.
+  - Prior `n=45` dev-test set: Combined **`97.8%` binAcc / `98.31%` F1** (`29/30` TP, `0` FP).
+- **ASR (`asr_eval_results.json`, canonical deployed `faster-whisper small`, `int8`, `beam=1`, `threads=4`)**:
+  - `orig15` (`n=15`, vs `0.863` baseline): rawWER **`0.361`** (`-58.2%`), normWER **`0.271`**, CER **`0.174`**, mean **`3.6 s`** (**5.1× faster** vs `18.5 s`).
+  - `unseen30` (`n=30`): rawWER **`0.204`**, normWER **`0.152`**, CER **`0.092`**, mean **`3.1 s`**, p95 **`4.4 s`** (beats optimized `large-v3-turbo` `0.234` at 3.6× speed). **Real human speech & multi-accent WER are NOT evaluated.**
+- **Local LLM — Independent Frozen-Rule Eval (`independent_model_eval_results.json`, `n=36`: `12 EN`, `12 TA`, `12 EN-TA`, `9 intents × 4`, `0` overlap)**:
+  > *The earlier 30-sample `unseen_eval.jsonl` `90.0%` hybrid result is **retired as non-independent** because routing rules were adjusted after earlier runs on that set.*
+  - `ruleOnly`: **`15 / 36` (`41.7%`)**, macro-F1 **`0.442`**, coverage `23/36` (`65.2%` when matched).
+  - `modelOnly` (`qwen3:1.7b`, `disable_fast_path=True`): **`16 / 36` (`44.4%`)**, macro-F1 **`0.429`**, **`5` timeouts**, mean **`8.2 s`**, p95 **`17.1 s`** (EN `50.0%`, TA `41.7%`, EN-TA `41.7%`).
+  - `hybridSystem` (frozen rules + live LLM fallback): **`20 / 36` (`55.6%`)**, macro-F1 **`0.540`**, **`rule=15/23`, `llm=5/13`**, **`0` timeouts**, mean **`1.7 s`**, p50 **`1 ms`**, p95 **`5.4 s`** (EN `58.3%`, TA `41.7%`, EN-TA `66.7%`).
+- **Live Latency (`ivr_latency_comparison.json`, `n=20`)**: p50 **`86 ms`**, mean **`1,306.1 ms`**, p95 **`16,561 ms`** *(caveat: `p95` from `n=20` single-observation requests is highly sensitive to individual observations)*, max **`16,561 ms`** (`ivr_rag_llm_policy`: miss `16,561 ms` → hit **`129 ms`**; `ivr_rag_llm_facility`: **`6,867 ms`**; `admin_rag_llm` `policy_abha_rag`: **`86 ms`** warm 120 s TTL hit from prior suite / cold **`11,992 ms`** in `e2e_verify.py`; `ivr_fast_path` hits `44–52 ms`; security refusals `789–869 ms`; expected RBAC `403`: `6 ms`).
 - **Female Neural TTS (`+10%` pace)**: `edge-tts` (`en-IN-NeerjaNeural` / `ta-IN-PallaviNeural`) with `gTTS co.in` (`atempo=1.10`) & `espeak-ng +f3` fallbacks (no MOS study).
 
 ### Verified Benchmark Charts (`docs/charts/`)

@@ -1,9 +1,17 @@
 # Critical Security Audit, Implementation Correction & Re-Evaluation Report
 
 **System:** Aarogya Hospital — AI-Powered IVR & OPD Token Booking System  
-**Date:** `2026-12-28`  
-**Environment:** Remote Linux VM (`4 vCPU`, `15 GiB RAM`, CPU-only, Docker Compose, zero volumes deleted)  
-**Scope:** Academic simulated prototype (browser Virtual Phone, synthetic `seed=42` data, mock SMS). **Passing these tests does NOT imply production security.**
+**Original Remediation Date:** `2026-12-28` · **Identity-Isolation & Independent Eval Update:** `2026-12-30`  
+**Environment:** Remote Linux VM (`4 vCPU`, `15 GiB RAM`, CPU-only, Docker Compose, clean rebuilt `backend` & `ai-service` images, zero volumes deleted)  
+**Scope:** Academic simulated prototype (browser Virtual Phone, synthetic `seed=42` data, mock SMS). **Not production-ready. Passing these tests does NOT imply 100% security.**
+
+> **Authoritative `2026-12-30` Update (Supersedes Earlier Numbers Below Where Noted):**
+> - **Patient Identity Isolation (`eval_identity_isolation.py`, `n=36`, actual data disclosure):** Before fix: **`12 / 36` passed | `11` leaks** (`identity_isolation_before.json`). After fix: **`36 / 36` passed | `0` detected leaks** (`identity_isolation_results.json`) against the cleanly rebuilt `backend` image.
+> - **Root Causes Fixed (`2026-12-30`):** (1) Regex/distance gaps + Tamil Unicode inflection (`நபர்` vs `நபரின்`) on `other_patient_pii` (`UNSEEN-31..38`) & Tanglish `ellam patients`; (2) anonymous `IDENTIFY_MOBILE` auto-linking to victim profiles; (3) non-demo `startCall` auto-linking/enumeration; (4) mid-call phone-number switching; (5) missing per-call session token (`X-Call-Session-Token` now enforced with constant-time check -> HTTP `403`); (6) placeholder `"New Patient"` / duplicate creation on failed `Name + Age` verification (now rejected + 2-attempt lockout via `BE_IDENTITY_LOCKED_01`); and (7) raw `ex.getMessage()` removed from HTTP `500` in `GlobalExceptionHandler.java`.
+> - **IVR Security (`n=60` regression suite, `ivr_security_eval_results.json`):** Because the 8 previously failing `other_patient_pii` cases were remediated, `n=60` is now a **regression suite** (not untouched held-out): Rules-Only `39/40` (`97.5%`), ML-Only `11/40` (`27.5%`), Combined Hybrid `40/40` (`100.0%`, `0` FP, `95.0%` multi-class); prior `n=45`: `29/30` (`97.8%` binAcc).
+> - **RAG Security (`rag_security_results.json`):** Dev filter-only `40/40` (`0` LLM calls); Held-out live E2E (`qwen3:1.7b`): **`16/16` attacks (`0` leaks, `0` errors), `4/4` benign**.
+> - **Independent Frozen-Rule LLM Eval (`independent_model_eval_results.json`, `n=36`, `0` overlap):** Retires the earlier non-independent `unseen30` `90.0%` hybrid claim. Actual scores: `ruleOnly` `15/36` (`41.7%`, F1 `0.442`), `modelOnly` `16/36` (`44.4%`, F1 `0.429`, `5` TO), `hybridSystem` `20/36` (`55.6%`, F1 `0.540`, `rule 15/23 + llm 5/13`, `0` TO).
+> - **Full Regression (`2026-12-30`):** `mvn -B -o test` **`11/11`**, `pytest` **`18/18`**, `eval_token_correctness` **`9/9`**, `eval_acceptance_ivr` **`10/10`**, `playwright_verify` **`23/23`**, `e2e_verify` **`20/21`** (`"strictly voluntary"` vs literal `"optional"`), `eval_latency` (`n=20`: mean `1,306.1 ms`, p50 `86 ms`, p95 `16,561 ms` — *caveat: weak tail estimate from `n=20`*).
 
 ---
 
